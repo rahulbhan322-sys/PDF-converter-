@@ -1,0 +1,21 @@
+# Render Blueprint: one web service that serves the API and the website.
+# Create it from the Render dashboard: New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: pdf-converter
+    runtime: docker
+    # "free" sleeps after a quiet period and takes about a minute to wake up.
+    # Change to "starter" for an always-on service.
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Paste your key in the Render dashboard; it is never stored in git.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TRUST_PROXY
+        value: "1"
+      - key: AI_RATE_LIMIT_MAX
+        value: "20"
+      - key: RATE_LIMIT_MAX
+        value: "60"

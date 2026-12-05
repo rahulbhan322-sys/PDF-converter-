@@ -1,5 +1,8 @@
+// Local dev: the API runs on its own port. In production the same server
+// serves the site and the API, so requests go to the same address.
 export const API_URL =
-  import.meta.env.VITE_API_URL ?? "http://localhost:5000";
+  import.meta.env.VITE_API_URL ??
+  (import.meta.env.DEV ? "http://localhost:5000" : "");
 
 /** Reads the server's error message, or falls back to a default one. */
 export async function readError(

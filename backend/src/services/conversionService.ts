@@ -68,7 +68,11 @@ export function parsePdf(filePath: string): Promise<ParsedPdf> {
   return new Promise((resolve, reject) => {
     const parser = new PDFParser();
     parser.on("pdfParser_dataReady", (data: ParsedPdf) => resolve(data));
-    parser.on("pdfParser_dataError", (error: unknown) => reject(error));
+    parser.on("pdfParser_dataError", () =>
+      reject(
+        new ConversionError("This PDF could not be read. It may be damaged.", 422)
+      )
+    );
     parser.loadPDF(filePath);
   });
 }

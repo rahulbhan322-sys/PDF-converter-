@@ -1,5 +1,5 @@
 type Design = "paper" | "pop";
-export type View = "convert" | "resume";
+export type View = "convert" | "resume" | "privacy";
 
 interface HeaderProps {
   design: Design;

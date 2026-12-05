@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import cors from "cors";
@@ -11,10 +13,20 @@ import type { AiProvider } from "./ai/provider.js";
 type AppOptions = {
   /** Lets tests supply a fake AI. Defaults to Gemini when a key is set. */
   ai?: AiProvider;
+  /** Folder with the built website. When set, the app serves it too. */
+  staticDir?: string;
 };
 
 export function createApp(options: AppOptions = {}) {
   const app = express();
+  app.disable("x-powered-by");
+
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    next();
+  });
 
   // Behind a hosting proxy every visitor can look like one IP, which would
   // make the rate limits hit everyone at once. Set TRUST_PROXY to the number
@@ -67,6 +79,19 @@ export function createApp(options: AppOptions = {}) {
     }),
     createResumeRoutes(options.ai ?? providerFromEnv())
   );
+
+  // The built website, so the whole app can run as one service.
+  const staticDir = options.staticDir;
+  if (staticDir && fs.existsSync(path.join(staticDir, "index.html"))) {
+    app.use(express.static(staticDir, { index: false, maxAge: "1h" }));
+    app.use((req, res, next) => {
+      if (req.method !== "GET" || req.path.startsWith("/api")) {
+        next();
+        return;
+      }
+      res.sendFile(path.join(staticDir, "index.html"));
+    });
+  }
 
   // Upload problems (too big, too many files) get a readable message.
   app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {

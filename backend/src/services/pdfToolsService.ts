@@ -143,7 +143,13 @@ export async function compressPdf(
   doc.setProducer("");
   doc.setCreator("");
 
-  const saved = await doc.save({ useObjectStreams: true });
+  let saved: Uint8Array;
+  try {
+    saved = await doc.save({ useObjectStreams: true });
+  } catch {
+    // pdf-lib opens some damaged files but cannot write them back out.
+    throw new ConversionError("This PDF could not be read. It may be damaged.", 422);
+  }
   const best = saved.length < original.length ? saved : original;
 
   const outputPath = path.join(outputDir, `compressed-${Date.now()}.pdf`);

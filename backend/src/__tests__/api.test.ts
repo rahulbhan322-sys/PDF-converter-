@@ -68,6 +68,17 @@ describe("input checks", () => {
     expect(res.body.message).toMatch(/not a valid PDF/i);
   });
 
+  it("reports a damaged PDF clearly instead of a generic failure", async () => {
+    const damaged = Buffer.from("%PDF-1.4\nthis is not really a pdf, just a header\n%%EOF");
+    for (const tool of ["pdf-to-word", "pdf-to-excel", "pdf-to-jpg", "pdf-to-pptx", "compress"]) {
+      const res = await request(app)
+        .post(`/api/convert/${tool}`)
+        .attach("file", damaged, "broken.pdf");
+      expect(res.status, tool).toBe(422);
+      expect(res.body.message, tool).toMatch(/could not be read/i);
+    }
+  });
+
   it("reports password-protected PDFs clearly", async () => {
     const res = await request(app)
       .post("/api/convert/pdf-to-word")

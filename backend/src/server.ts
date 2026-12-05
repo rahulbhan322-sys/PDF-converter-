@@ -26,6 +26,9 @@ function sweepStaleFiles(): void {
 sweepStaleFiles();
 setInterval(sweepStaleFiles, STALE_AFTER_MS).unref();
 
-createApp().listen(PORT, () => {
+// In production the built site lives next to the backend folder.
+const staticDir = path.resolve(process.env.FRONTEND_DIR ?? "../frontend/dist");
+
+createApp({ staticDir }).listen(PORT, () => {
   console.log(`Backend running at http://localhost:${PORT}`);
 });

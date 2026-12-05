@@ -4,6 +4,7 @@ import { useState } from "react";
 import Header from "./components/Headers";
 import type { View } from "./components/Headers";
 import { ResumeReview } from "./components/ResumeReview";
+import { Privacy } from "./components/Privacy";
 import { API_URL } from "./api";
 import { UploadBox } from "./components/UploadBox";
 import { ConversionTools } from "./components/ConversionTools";
@@ -215,7 +216,9 @@ function App() {
           setView={setView}
         />
 
-        {view === "resume" ? (
+        {view === "privacy" ? (
+          <Privacy />
+        ) : view === "resume" ? (
           <ResumeReview />
         ) : (
         <main>
@@ -295,6 +298,10 @@ function App() {
           </section>
         </main>
         )}
+
+        <footer className="foot">
+          <button onClick={() => setView("privacy")}>Privacy and terms</button>
+        </footer>
       </div>
     </div>
   );

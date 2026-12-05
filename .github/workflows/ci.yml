@@ -38,3 +38,27 @@ jobs:
       - run: npx tsc --noEmit -p tsconfig.app.json
       - run: npx eslint src
       - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t pdf-converter .
+      - name: Start it and check it answers
+        run: |
+          docker run -d --name app -p 10000:10000 pdf-converter
+          for i in $(seq 1 30); do
+            if curl -fs http://localhost:10000/api/health; then break; fi
+            sleep 2
+          done
+          curl -fs http://localhost:10000/api/health
+          curl -fs http://localhost:10000/ | grep -qi "<div id=\"root\">"
+          curl -fs http://localhost:10000/privacy | grep -qi "<div id=\"root\">"
+      - name: Convert a PDF inside the container
+        run: |
+          printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R/Size 4>>\n%%%%EOF' > t.pdf
+          curl -fs -o out.jpg -F "file=@t.pdf" http://localhost:10000/api/convert/pdf-to-jpg
+          test "$(head -c 2 out.jpg | xxd -p)" = "ffd8"
+      - if: failure()
+        run: docker logs app

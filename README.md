@@ -49,6 +49,33 @@ Copy `backend/.env.example` and `frontend/.env.example` if you want to change th
 - `TRUST_PROXY` (backend): set to `1` when hosted behind a proxy so rate limits count each visitor, not the proxy.
 - `VITE_API_URL` (frontend): where the site finds the API. Default `http://localhost:5000`.
 
+## Deploy
+
+The repo is ready to run as one service: the same server serves the website and the API, so there is no CORS to set up.
+
+**On Render (simplest):**
+
+1. Push this repo to GitHub.
+2. In Render, choose **New > Blueprint** and pick the repo. It reads `render.yaml`.
+3. When asked, paste your `GEMINI_API_KEY`. It is stored in Render, not in git.
+4. Open the URL Render gives you.
+
+The free plan sleeps after a quiet period and takes about a minute to wake up. Change `plan` in `render.yaml` to `starter` for an always-on service.
+
+**Anywhere that runs Docker:** `docker build -t pdf-converter .` then `docker run -p 10000:10000 -e GEMINI_API_KEY=... pdf-converter`. Optional: `--build-arg VITE_CONTACT_EMAIL=you@example.com` adds a contact line to the privacy page.
+
+**Without Docker:** build both parts, then start the backend from the `backend` folder:
+
+```bash
+cd frontend && npm ci && npm run build
+cd ../backend && npm ci && npm run build && npm start
+```
+
+**Before sharing it publicly:**
+
+- Use a paid Gemini key (the free tier can use prompts to improve Google's products, and has low limits).
+- Set `TRUST_PROXY=1` behind a proxy. The Docker image and `render.yaml` already do.
+- Keep the privacy page accurate if you add ads, analytics or accounts.
 ## Tests
 
 ```bash
