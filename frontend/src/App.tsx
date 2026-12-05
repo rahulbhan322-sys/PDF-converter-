@@ -2,13 +2,13 @@
 import { useState } from "react";
 
 import Header from "./components/Headers";
+import type { View } from "./components/Headers";
+import { ResumeReview } from "./components/ResumeReview";
+import { API_URL } from "./api";
 import { UploadBox } from "./components/UploadBox";
 import { ConversionTools } from "./components/ConversionTools";
 import type { ConversionType } from "./components/ConversionTools";
 import { ResultBox } from "./components/ResultBox";
-
-const API_URL =
-  import.meta.env.VITE_API_URL ?? "http://localhost:5000";
 
 type Design = "paper" | "pop";
 
@@ -37,6 +37,7 @@ type ConversionResult = {
 
 function App() {
   const [design, setDesign] = useState<Design>("paper");
+  const [view, setView] = useState<View>("convert");
   const [files, setFiles] = useState<File[]>([]);
   const [selectedTool, setSelectedTool] =
     useState<ConversionType>("docx");
@@ -207,8 +208,16 @@ function App() {
   return (
     <div className="app" data-d={design}>
       <div className="wrap">
-        <Header design={design} setDesign={setDesign} />
+        <Header
+          design={design}
+          setDesign={setDesign}
+          view={view}
+          setView={setView}
+        />
 
+        {view === "resume" ? (
+          <ResumeReview />
+        ) : (
         <main>
           <h1>Change any PDF into what you need</h1>
 
@@ -285,6 +294,7 @@ function App() {
             )}
           </section>
         </main>
+        )}
       </div>
     </div>
   );

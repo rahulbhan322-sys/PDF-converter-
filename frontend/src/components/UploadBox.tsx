@@ -5,12 +5,14 @@ interface UploadBoxProps {
   files: File[];
   setFiles: (files: File[]) => void;
   multiple?: boolean;
+  maxMb?: number;
 }
 
 function UploadBox({
   files,
   setFiles,
   multiple = false,
+  maxMb = 50,
 }: UploadBoxProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -30,8 +32,8 @@ function UploadBox({
         return;
       }
 
-      if (file.size > 50 * 1024 * 1024) {
-        setError("File size must be less than 50 MB.");
+      if (file.size > maxMb * 1024 * 1024) {
+        setError(`File size must be less than ${maxMb} MB.`);
         return;
       }
 
@@ -82,7 +84,7 @@ function UploadBox({
         <b>{multiple ? "Drop your PDFs here" : "Drop your PDF here"}</b>
 
         <span>
-          or click to browse. Files up to 50 MB.
+          or click to browse. Files up to {maxMb} MB.
         </span>
 
         <input

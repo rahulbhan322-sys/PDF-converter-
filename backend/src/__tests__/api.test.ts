@@ -82,7 +82,7 @@ describe("input checks", () => {
       .post("/api/convert/compress")
       .attach("file", big, "big.pdf");
     expect(res.status).toBe(413);
-    expect(res.body.message).toMatch(/50 MB/);
+    expect(res.body.message).toMatch(/larger than/i);
   });
 });
 

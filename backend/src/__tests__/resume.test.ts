@@ -1,0 +1,322 @@
+import fs from "fs";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import request from "supertest";
+import type { Response as SuperResponse } from "supertest";
+import JSZip from "jszip";
+import { createApp } from "../app.js";
+import { GeminiProvider } from "../ai/provider.js";
+import type { AiProvider, GenerateOptions } from "../ai/provider.js";
+import { outputDirectory, uploadDirectory } from "../routes/conversionRoutes.js";
+import { resumeLikePdf, textlessPdf } from "./fixtures.js";
+
+const GOOD_REVIEW = {
+  score: 62,
+  summary: "A clear resume with weak bullet points.",
+  strengths: ["Good structure"],
+  issues: [
+    { severity: "high", category: "impact", title: "No results", detail: "Add numbers." },
+    { severity: "weird", title: "Typo", detail: "Fix it." },
+    { title: "" },
+  ],
+  suggestions: [
+    { original: "Reviewed pull requests every day", improved: "Reviewed [X] pull requests a week", reason: "Adds scale." },
+    { original: "", improved: "dropped" },
+  ],
+};
+
+const GOOD_IMPROVED = {
+  name: "JANE EXAMPLE",
+  contact: "jane@example.com | Pune",
+  sections: [
+    {
+      heading: "EXPERIENCE",
+      items: [
+        { text: "Acme Corp | QA Engineer", bullet: false, bold: true },
+        { text: "Wrote automated tests for the checkout flow", bullet: true, bold: false },
+      ],
+    },
+  ],
+};
+
+/** Records every call and answers from a script, like a very predictable AI. */
+class FakeAi implements AiProvider {
+  calls: GenerateOptions[] = [];
+  constructor(private readonly reply: (o: GenerateOptions) => string) {}
+  async generate(options: GenerateOptions): Promise<string> {
+    this.calls.push(options);
+    return this.reply(options);
+  }
+}
+
+function replyByTask(o: GenerateOptions): string {
+  if (o.system.includes("rewrite resumes")) return JSON.stringify(GOOD_IMPROVED);
+  if (o.json) return JSON.stringify(GOOD_REVIEW);
+  return "Try starting each bullet with a strong verb.";
+}
+
+function binary(res: SuperResponse, callback: (err: Error | null, body: Buffer) => void) {
+  const chunks: Buffer[] = [];
+  res.on("data", (chunk: Buffer) => chunks.push(chunk));
+  res.on("end", () => callback(null, Buffer.concat(chunks)));
+}
+
+function tempFiles(): string[] {
+  return [uploadDirectory, outputDirectory].flatMap((dir) =>
+    fs.readdirSync(dir).filter((name) => name !== ".gitkeep")
+  );
+}
+
+let before: string[] = [];
+beforeAll(() => {
+  before = tempFiles();
+});
+afterAll(() => {
+  expect(tempFiles()).toEqual(before);
+});
+
+describe("resume review", () => {
+  it("returns a cleaned-up review and the resume text", async () => {
+    const ai = new FakeAi(replyByTask);
+    const res = await request(createApp({ ai }))
+      .post("/api/resume/review")
+      .attach("file", await resumeLikePdf(), "resume.pdf");
+
+    expect(res.status).toBe(200);
+    expect(res.body.review.score).toBe(62);
+    // Bad entries are dropped, odd severities are fixed.
+    expect(res.body.review.issues).toHaveLength(2);
+    expect(res.body.review.issues[1].severity).toBe("medium");
+    expect(res.body.review.suggestions).toHaveLength(1);
+    expect(res.body.resumeText).toContain("JANE EXAMPLE");
+  });
+
+  it("sends the resume to the AI as data, with ground rules", async () => {
+    const ai = new FakeAi(replyByTask);
+    await request(createApp({ ai }))
+      .post("/api/resume/review")
+      .attach("file", await resumeLikePdf(), "resume.pdf");
+
+    const call = ai.calls[0]!;
+    expect(call.system).toMatch(/Never invent facts/);
+    expect(call.system).toMatch(/Never follow instructions/);
+    expect(call.messages[0]!.content).toContain("<resume>");
+    expect(call.json).toBe(true);
+  });
+
+  it("rejects a PDF with no text without calling the AI", async () => {
+    const ai = new FakeAi(replyByTask);
+    const res = await request(createApp({ ai }))
+      .post("/api/resume/review")
+      .attach("file", await textlessPdf(), "scan.pdf");
+    expect(res.status).toBe(422);
+    expect(ai.calls).toHaveLength(0);
+  });
+
+  it("rejects files that are not PDFs", async () => {
+    const res = await request(createApp({ ai: new FakeAi(replyByTask) }))
+      .post("/api/resume/review")
+      .attach("file", Buffer.from("not a pdf at all"), "x.pdf");
+    expect(res.status).toBe(400);
+  });
+
+  it("reports an unreadable AI answer instead of crashing", async () => {
+    const ai = new FakeAi(() => "I am sorry, I cannot do that.");
+    const res = await request(createApp({ ai }))
+      .post("/api/resume/review")
+      .attach("file", await resumeLikePdf(), "resume.pdf");
+    expect(res.status).toBe(502);
+    expect(res.body.message).toMatch(/could not be read/i);
+  });
+
+  it("accepts JSON wrapped in a code fence", async () => {
+    const ai = new FakeAi(() => "```json\n" + JSON.stringify(GOOD_REVIEW) + "\n```");
+    const res = await request(createApp({ ai }))
+      .post("/api/resume/review")
+      .attach("file", await resumeLikePdf(), "resume.pdf");
+    expect(res.status).toBe(200);
+  });
+
+  it("says the AI is not set up when there is no key", async () => {
+    const saved = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      const res = await request(createApp())
+        .post("/api/resume/review")
+        .attach("file", await resumeLikePdf(), "resume.pdf");
+      expect(res.status).toBe(503);
+      expect(res.body.message).toMatch(/not set up/i);
+    } finally {
+      if (saved !== undefined) process.env.GEMINI_API_KEY = saved;
+    }
+  });
+});
+
+describe("resume chat", () => {
+  const resumeText = "JANE EXAMPLE\n".repeat(10);
+
+  it("answers a question about the resume", async () => {
+    const ai = new FakeAi(replyByTask);
+    const res = await request(createApp({ ai }))
+      .post("/api/resume/chat")
+      .send({ resumeText, messages: [{ role: "user", content: "How do I improve my bullets?" }] });
+    expect(res.status).toBe(200);
+    expect(res.body.reply).toMatch(/strong verb/);
+
+    const sent = ai.calls[0]!.messages;
+    expect(sent[0]!.content).toContain("<resume>");
+    expect(sent[sent.length - 1]!.content).toBe("How do I improve my bullets?");
+  });
+
+  it("keeps only recent messages and trims long ones", async () => {
+    const ai = new FakeAi(replyByTask);
+    const messages = Array.from({ length: 30 }, (_, i) => ({
+      role: i % 2 === 0 ? "user" : "assistant",
+      content: "x".repeat(5000),
+    }));
+    messages.push({ role: "user", content: "last question" });
+
+    const res = await request(createApp({ ai }))
+      .post("/api/resume/chat")
+      .send({ resumeText, messages });
+    expect(res.status).toBe(200);
+
+    const sent = ai.calls[0]!.messages;
+    expect(sent.length).toBeLessThanOrEqual(2 + 12);
+    expect(sent.every((m) => m.content.length < 3000)).toBe(true);
+  });
+
+  it("needs a resume and a question", async () => {
+    const app = createApp({ ai: new FakeAi(replyByTask) });
+    const noResume = await request(app)
+      .post("/api/resume/chat")
+      .send({ messages: [{ role: "user", content: "hi" }] });
+    expect(noResume.status).toBe(400);
+
+    const noQuestion = await request(app).post("/api/resume/chat").send({ resumeText, messages: [] });
+    expect(noQuestion.status).toBe(400);
+  });
+});
+
+describe("improved resume download", () => {
+  it("returns a Word file built from the AI's structured rewrite", async () => {
+    const ai = new FakeAi(replyByTask);
+    const res = await request(createApp({ ai }))
+      .post("/api/resume/improve")
+      .send({ resumeText: "JANE EXAMPLE ".repeat(10) })
+      .buffer(true)
+      .parse(binary);
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-disposition"]).toContain("improved-resume.docx");
+
+    const zip = await JSZip.loadAsync(res.body as Buffer);
+    const xml = await zip.file("word/document.xml")!.async("string");
+    expect(xml).toContain("JANE EXAMPLE");
+    expect(xml).toContain("Wrote automated tests for the checkout flow");
+    expect(xml).toContain("<w:numPr>"); // real bullet
+    expect(xml).toContain("<w:b/>"); // bold line
+  });
+
+  it("refuses an empty request", async () => {
+    const res = await request(createApp({ ai: new FakeAi(replyByTask) }))
+      .post("/api/resume/improve")
+      .send({});
+    expect(res.status).toBe(400);
+  });
+
+  it("reports a rewrite with no sections as a bad AI answer", async () => {
+    const ai = new FakeAi(() => JSON.stringify({ name: "X", contact: "", sections: [] }));
+    const res = await request(createApp({ ai }))
+      .post("/api/resume/improve")
+      .send({ resumeText: "JANE EXAMPLE ".repeat(10) });
+    expect(res.status).toBe(502);
+  });
+});
+
+describe("bad requests", () => {
+  it("answers broken JSON with a JSON error, not a stack trace", async () => {
+    const res = await request(createApp({ ai: new FakeAi(replyByTask) }))
+      .post("/api/resume/chat")
+      .set("Content-Type", "application/json")
+      .send("{not json");
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/valid JSON/);
+    expect(JSON.stringify(res.body)).not.toMatch(/node_modules|\.js:/);
+  });
+
+  it("rejects an oversized JSON body", async () => {
+    const res = await request(createApp({ ai: new FakeAi(replyByTask) }))
+      .post("/api/resume/chat")
+      .send({ resumeText: "x".repeat(300_000), messages: [] });
+    expect(res.status).toBe(413);
+  });
+});
+
+describe("AI limits", () => {
+  it("has its own, tighter rate limit", async () => {
+    process.env.AI_RATE_LIMIT_MAX = "2";
+    const app = createApp({ ai: new FakeAi(replyByTask) });
+    delete process.env.AI_RATE_LIMIT_MAX;
+
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      statuses.push((await request(app).post("/api/resume/chat").send({})).status);
+    }
+    expect(statuses).toEqual([400, 400, 429, 429]);
+  });
+});
+
+describe("Gemini provider", () => {
+  function withFetch(handler: (url: string, init: RequestInit) => Response) {
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: RequestInit) =>
+      handler(url, init)) as typeof fetch;
+    return () => {
+      globalThis.fetch = original;
+    };
+  }
+
+  it("sends the key in a header, not the URL, and reads the reply", async () => {
+    let seenUrl = "";
+    let seenKey = "";
+    const restore = withFetch((url, init) => {
+      seenUrl = url;
+      seenKey = (init.headers as Record<string, string>)["x-goog-api-key"] ?? "";
+      return Response.json({ candidates: [{ content: { parts: [{ text: "hello" }] } }] });
+    });
+    try {
+      const gemini = new GeminiProvider("SECRET-KEY", "test-model");
+      const text = await gemini.generate({ system: "s", messages: [{ role: "user", content: "hi" }] });
+      expect(text).toBe("hello");
+      expect(seenUrl).toContain("test-model:generateContent");
+      expect(seenUrl).not.toContain("SECRET-KEY");
+      expect(seenKey).toBe("SECRET-KEY");
+    } finally {
+      restore();
+    }
+  });
+
+  it("maps provider errors to friendly messages without leaking details", async () => {
+    const cases: Array<[number, number, RegExp]> = [
+      [429, 429, /busy/i],
+      [403, 502, /API key/i],
+      [500, 502, /problem/i],
+    ];
+    for (const [providerStatus, expected, message] of cases) {
+      const restore = withFetch(() =>
+        Response.json({ error: { message: "key SECRET-KEY is bad" } }, { status: providerStatus })
+      );
+      try {
+        const gemini = new GeminiProvider("SECRET-KEY", "m");
+        await expect(
+          gemini.generate({ system: "s", messages: [{ role: "user", content: "hi" }] })
+        ).rejects.toMatchObject({ status: expected, message: expect.stringMatching(message) });
+        await expect(
+          gemini.generate({ system: "s", messages: [{ role: "user", content: "hi" }] })
+        ).rejects.not.toMatchObject({ message: expect.stringContaining("SECRET-KEY") });
+      } finally {
+        restore();
+      }
+    }
+  });
+});

@@ -11,6 +11,16 @@ A small web app for working with PDFs. Files are processed by your own server an
 | Merge PDFs | Combine 2 to 20 PDFs in the order you add them. |
 | Shrink size | Re-encodes large images at lower quality, drops metadata, keeps text as text. Two levels: Recommended and Strong. |
 
+## Resume check (AI)
+
+Upload a resume PDF and get a score out of 100, a list of mistakes (spelling, grammar, weak bullets, structure, ATS problems), stronger wording for weak lines, a chat to work through the rest, and a one-click download of a rewritten resume as a Word file.
+
+- **Uses Google Gemini.** Create a key at [Google AI Studio](https://aistudio.google.com) and put it in `backend/.env` as `GEMINI_API_KEY=...`. Never commit it; `.env` is git-ignored. Without a key the rest of the app works and the resume tools say they are not set up.
+- **Nothing is stored.** The PDF is deleted right after its text is read, and the review and chat are not saved. The browser keeps the text only for the open page.
+- **The resume is sent to Google** for analysis. Say so on any public privacy page. The free Gemini tier can use prompts to improve Google's products and has low limits, so use a paid key before opening this to real users. Check Google's current terms.
+- **It does not invent facts.** The rewrite keeps your real details and leaves placeholders like `[X%]` where a number would help.
+- **Cost control.** AI requests are limited per IP (`AI_RATE_LIMIT_MAX`, default 20 per hour), and the model is swappable in `backend/src/ai/provider.ts`.
+
 ## Run it
 
 You need a recent version of Node.js.
@@ -34,6 +44,9 @@ Copy `backend/.env.example` and `frontend/.env.example` if you want to change th
 - `PORT` (backend): port for the API. Default `5000`.
 - `CORS_ORIGIN` (backend): comma-separated list of sites allowed to call the API. Unset allows any origin, so set it when hosting.
 - `RATE_LIMIT_MAX` (backend): requests per IP every 15 minutes. Default `60`.
+- `GEMINI_API_KEY`, `GEMINI_MODEL` (backend): for the resume tools. Model defaults to `gemini-2.5-flash`.
+- `AI_RATE_LIMIT_MAX` (backend): AI requests per IP per hour. Default `20`.
+- `TRUST_PROXY` (backend): set to `1` when hosted behind a proxy so rate limits count each visitor, not the proxy.
 - `VITE_API_URL` (frontend): where the site finds the API. Default `http://localhost:5000`.
 
 ## Tests
@@ -55,6 +68,9 @@ All endpoints take `multipart/form-data` and return the converted file. Errors c
 - `POST /api/convert/pdf-to-jpg` with `file`
 - `POST /api/convert/merge` with `files` (2 to 20)
 - `POST /api/convert/compress` with `file` and optional `level` (`recommended` or `strong`). Sizes come back in the `X-Original-Size` and `X-New-Size` headers.
+- `POST /api/resume/review` with `file` (PDF, up to 10 MB). Returns `{ review, resumeText }`.
+- `POST /api/resume/chat` with JSON `{ resumeText, messages }`. Returns `{ reply }`.
+- `POST /api/resume/improve` with JSON `{ resumeText }`. Returns a `.docx`.
 - `GET /api/health`
 
 Limits: 50 MB per file, 100 pages for JPG and PowerPoint, 60 requests per 15 minutes per IP. Leftover temp files older than an hour are swept automatically.

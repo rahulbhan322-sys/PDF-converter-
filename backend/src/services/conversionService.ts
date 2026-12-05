@@ -73,6 +73,30 @@ export function parsePdf(filePath: string): Promise<ParsedPdf> {
   });
 }
 
+/** Plain text of the whole PDF, one line per visual line, for AI analysis. */
+export async function extractPdfText(filePath: string): Promise<string> {
+  const pdf = await parsePdf(path.resolve(filePath));
+  const out: string[] = [];
+
+  for (const page of pdf.Pages) {
+    for (const line of groupLines(toSpans(page.Texts))) {
+      let text = "";
+      let prevEnd = 0;
+      for (const [i, span] of line.spans.entries()) {
+        const gap = span.x - prevEnd;
+        const needsSpace =
+          i > 0 && gap > span.size * 0.15 && !/\s$/.test(text) && !/^\s/.test(span.text);
+        text += (needsSpace ? " " : "") + span.text;
+        prevEnd = span.x + span.width;
+      }
+      const clean = text.replace(/\s+/g, " ").trim();
+      if (clean) out.push(clean);
+    }
+  }
+
+  return out.join("\n");
+}
+
 function decode(value: string): string {
   try {
     return decodeURIComponent(value);

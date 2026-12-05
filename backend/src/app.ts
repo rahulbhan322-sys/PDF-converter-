@@ -4,9 +4,23 @@ import cors from "cors";
 import multer from "multer";
 import { rateLimit } from "express-rate-limit";
 import conversionRoutes from "./routes/conversionRoutes.js";
+import { createResumeRoutes } from "./routes/resumeRoutes.js";
+import { providerFromEnv } from "./ai/provider.js";
+import type { AiProvider } from "./ai/provider.js";
 
-export function createApp() {
+type AppOptions = {
+  /** Lets tests supply a fake AI. Defaults to Gemini when a key is set. */
+  ai?: AiProvider;
+};
+
+export function createApp(options: AppOptions = {}) {
   const app = express();
+
+  // Behind a hosting proxy every visitor can look like one IP, which would
+  // make the rate limits hit everyone at once. Set TRUST_PROXY to the number
+  // of proxies in front of the app (usually 1).
+  const proxies = Number(process.env.TRUST_PROXY);
+  if (proxies > 0) app.set("trust proxy", proxies);
 
   // CORS_ORIGIN can be a comma-separated list. Unset allows any origin,
   // which is fine for local use but should be set when hosting.
@@ -18,7 +32,7 @@ export function createApp() {
       exposedHeaders: ["Content-Disposition", "X-Original-Size", "X-New-Size"],
     })
   );
-  app.use(express.json());
+  app.use(express.json({ limit: "200kb" }));
 
   app.get("/api/health", (_req, res) => {
     res.json({
@@ -39,18 +53,48 @@ export function createApp() {
     conversionRoutes
   );
 
+  // AI calls use your free quota (or cost money), so they get a tighter limit.
+  app.use(
+    "/api/resume",
+    rateLimit({
+      windowMs: 60 * 60 * 1000,
+      limit: Number(process.env.AI_RATE_LIMIT_MAX) || 20,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: {
+        message: "You have used all your AI requests for this hour. Please try again later.",
+      },
+    }),
+    createResumeRoutes(options.ai ?? providerFromEnv())
+  );
+
   // Upload problems (too big, too many files) get a readable message.
   app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
     if (error instanceof multer.MulterError) {
       const tooBig = error.code === "LIMIT_FILE_SIZE";
       res.status(tooBig ? 413 : 400).json({
         message: tooBig
-          ? "That file is larger than the 50 MB limit."
+          ? "That file is larger than the size limit."
           : "The upload was not accepted. Check the number and size of your files.",
       });
       return;
     }
     next(error);
+  });
+
+  // Anything else: always JSON, never a stack trace or file paths.
+  app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const type = (error as { type?: string } | null)?.type;
+    if (type === "entity.parse.failed") {
+      res.status(400).json({ message: "The request was not valid JSON." });
+      return;
+    }
+    if (type === "entity.too.large") {
+      res.status(413).json({ message: "That request is too large." });
+      return;
+    }
+    console.error("Unhandled error:", error instanceof Error ? error.message : "unknown");
+    res.status(500).json({ message: "Something went wrong. Please try again." });
   });
 
   return app;

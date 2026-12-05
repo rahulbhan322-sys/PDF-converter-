@@ -83,7 +83,8 @@ header {
   font-size: 24px;
 }
 
-.switch {
+.switch,
+.nav {
   display: flex;
   gap: 4px;
   padding: 4px;
@@ -94,7 +95,8 @@ header {
   background: var(--surf);
 }
 
-.switch button {
+.switch button,
+.nav button {
   font-size: 14px;
   font-weight: 600;
 
@@ -110,7 +112,8 @@ header {
   cursor: pointer;
 }
 
-.switch button.active {
+.switch button.active,
+.nav button.active {
   background: var(--accsolid);
   color: var(--onacc);
 }
@@ -569,6 +572,235 @@ h1 {
   box-shadow: 6px 6px 0 var(--line);
 }
 
+/* Resume check */
+.result-card {
+  margin-top: 20px;
+}
+
+.result-card h2 {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-size: 24px;
+  margin: 0 0 10px;
+}
+
+.result-card p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.score-row {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.score {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border: 8px solid var(--accsolid);
+  background: var(--chipon);
+  flex: none;
+}
+
+.score b {
+  font-size: 40px;
+  line-height: 1;
+}
+
+.score span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 18px;
+}
+
+.chips li {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--chip);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fineprint {
+  margin-top: 12px !important;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.issues,
+.suggestions {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.issues li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--chip);
+  border: 1px solid var(--line);
+}
+
+.issues p {
+  color: var(--muted);
+  margin-top: 2px !important;
+}
+
+.sev {
+  flex: none;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: #fff;
+  background: #6b7280;
+}
+
+.sev.high {
+  background: #d63b2f;
+}
+
+.sev.medium {
+  background: #c98a00;
+}
+
+.sev.low {
+  background: #4b8a5a;
+}
+
+.suggestions li {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--chip);
+  display: grid;
+  gap: 6px;
+}
+
+.suggestions .was {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.suggestions .now {
+  font-weight: 700;
+}
+
+.suggestions .why {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.mini {
+  justify-self: start;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surf);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.mini:hover:not(:disabled) {
+  border-color: var(--accsolid);
+}
+
+.mini:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.starters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.chat {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.bubble {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.bubble.user {
+  justify-self: end;
+  background: var(--accsolid);
+  color: var(--onacc);
+}
+
+.bubble.assistant {
+  justify-self: start;
+  background: var(--chip);
+  border: 1px solid var(--line);
+}
+
+.chat-form {
+  display: flex;
+  gap: 10px;
+}
+
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 12px 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surf);
+  color: var(--ink);
+}
+
+.chat-form input:focus {
+  outline: 3px solid var(--accsolid);
+  outline-offset: 2px;
+}
+
+.app[data-d="pop"] .result-card .issues li,
+.app[data-d="pop"] .result-card .suggestions li,
+.app[data-d="pop"] .chat-form input,
+.app[data-d="pop"] .mini {
+  border-width: 2.5px;
+  border-color: var(--line);
+}
+
+.app[data-d="pop"] .score {
+  border-color: var(--line);
+  background: var(--accsolid);
+}
+
 /* Compression level */
 .level {
   display: flex;
@@ -632,7 +864,8 @@ h1 {
 .tool,
 .cta,
 .done button,
-.switch button {
+.switch button,
+.nav button {
   transition:
     background-color 0.2s ease,
     border-color 0.2s ease,
