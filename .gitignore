@@ -1,0 +1,25 @@
+node_modules/
+dist/
+dist-ssr/
+*.log
+.env
+.env.*
+!.env.example
+
+# Runtime files created by the backend
+backend/uploads/*
+backend/converted/*
+!backend/uploads/.gitkeep
+!backend/converted/.gitkeep
+
+# Old copies and scratch output
+*.backup.ts
+*.docx
+*.pdf
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+.claude/
