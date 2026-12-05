@@ -10,31 +10,31 @@ import {
   TextRun,
 } from "docx";
 
+import { ConversionError, NO_TEXT_MESSAGE } from "../errors.js";
+
 // pdf2json reports positions in "page units"; one unit is 16 PDF points.
 const UNIT_TO_PT = 16;
 
-export const NO_TEXT_ERROR = "NO_SELECTABLE_TEXT";
+export type RawRun = { T: string; TS?: number[] };
 
-type RawRun = { T: string; TS?: number[] };
-
-type RawText = {
+export type RawText = {
   x: number;
   y: number;
   w: number;
   R: RawRun[];
 };
 
-type RawPage = {
+export type RawPage = {
   Width: number;
   Height: number;
   Texts: RawText[];
 };
 
-type ParsedPdf = {
+export type ParsedPdf = {
   Pages: RawPage[];
 };
 
-type Span = {
+export type Span = {
   text: string;
   x: number; // points
   width: number; // points
@@ -43,7 +43,7 @@ type Span = {
   italic: boolean;
 };
 
-type Line = {
+export type Line = {
   y: number; // page units
   spans: Span[];
   size: number;
@@ -64,7 +64,7 @@ type Block = {
   spaceAfter: number; // twips
 };
 
-function parsePdf(filePath: string): Promise<ParsedPdf> {
+export function parsePdf(filePath: string): Promise<ParsedPdf> {
   return new Promise((resolve, reject) => {
     const parser = new PDFParser();
     parser.on("pdfParser_dataReady", (data: ParsedPdf) => resolve(data));
@@ -81,7 +81,7 @@ function decode(value: string): string {
   }
 }
 
-function toSpans(texts: RawText[]): Array<Span & { y: number }> {
+export function toSpans(texts: RawText[]): Array<Span & { y: number }> {
   const spans: Array<Span & { y: number }> = [];
 
   for (const item of texts) {
@@ -104,7 +104,7 @@ function toSpans(texts: RawText[]): Array<Span & { y: number }> {
   return spans;
 }
 
-function groupLines(spans: Array<Span & { y: number }>): Line[] {
+export function groupLines(spans: Array<Span & { y: number }>): Line[] {
   const sorted = [...spans].sort((a, b) => a.y - b.y || a.x - b.x);
   const lines: Line[] = [];
 
@@ -349,7 +349,7 @@ export async function convertPdfToWord(
   }
 
   if (paragraphs.length === 0) {
-    throw new Error(NO_TEXT_ERROR);
+    throw new ConversionError(NO_TEXT_MESSAGE, 422);
   }
 
   // Match the PDF's page size and left margin (clamped to a sane range).

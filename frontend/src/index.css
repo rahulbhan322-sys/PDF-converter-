@@ -569,6 +569,46 @@ h1 {
   box-shadow: 6px 6px 0 var(--line);
 }
 
+/* Compression level */
+.level {
+  display: flex;
+  gap: 10px;
+  margin: 14px 0 18px;
+  flex-wrap: wrap;
+}
+
+.level button {
+  flex: 1;
+  min-width: 160px;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: var(--chip);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.level button small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.level button.on {
+  border-color: var(--accsolid);
+  background: var(--chipon);
+}
+
+.app[data-d="pop"] .level button {
+  border-width: 2.5px;
+  box-shadow: 3px 3px 0 var(--line);
+}
+
 /* Remove button on file rows */
 .file button {
   margin-left: 8px;

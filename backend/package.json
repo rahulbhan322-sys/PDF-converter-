@@ -4,20 +4,27 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "tsx watch src/server.ts"
+    "dev": "tsx watch src/server.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "cors": "^2.8.6",
     "docx": "^9.11.0",
+    "exceljs": "^4.4.0",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.7.5",
+    "jszip": "^3.10.2",
     "multer": "^2.4.0",
     "pdf-lib": "^1.17.1",
     "pdf2json": "^4.1.0",
     "pdfjs-dist": "^6.4.299",
+    "pptxgenjs": "^4.0.1",
     "uuid": "^14.0.2"
   },
   "devDependencies": {
@@ -25,8 +32,11 @@
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.4",
+    "@types/supertest": "^7.2.1",
     "@types/uuid": "^10.0.0",
+    "supertest": "^7.3.2",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }

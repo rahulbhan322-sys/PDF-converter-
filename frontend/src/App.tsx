@@ -12,6 +12,24 @@ const API_URL =
 
 type Design = "paper" | "pop";
 
+const TOOL_API: Record<
+  ConversionType,
+  { endpoint: string; extension: string; failure: string }
+> = {
+  docx: { endpoint: "pdf-to-word", extension: "docx", failure: "PDF to Word conversion failed." },
+  xlsx: { endpoint: "pdf-to-excel", extension: "xlsx", failure: "PDF to Excel conversion failed." },
+  pptx: { endpoint: "pdf-to-pptx", extension: "pptx", failure: "PDF to PowerPoint conversion failed." },
+  jpg: { endpoint: "pdf-to-jpg", extension: "jpg", failure: "PDF to JPG conversion failed." },
+  compress: { endpoint: "compress", extension: "pdf", failure: "Compression failed." },
+  merge: { endpoint: "merge", extension: "pdf", failure: "Merging failed." },
+};
+
+function filenameFromHeader(header: string | null): string | null {
+  if (!header) return null;
+  const match = /filename="?([^";]+)"?/i.exec(header);
+  return match?.[1] ? decodeURIComponent(match[1]) : null;
+}
+
 type ConversionResult = {
   fileName: string;
   downloadUrl: string;
@@ -23,6 +41,9 @@ function App() {
   const [selectedTool, setSelectedTool] =
     useState<ConversionType>("docx");
   const [note, setNote] = useState("");
+  const [compressLevel, setCompressLevel] = useState<"recommended" | "strong">(
+    "recommended"
+  );
 
   const isMerge = selectedTool === "merge";
   const selectedFile = files[0] ?? null;
@@ -66,17 +87,6 @@ function App() {
       return;
     }
 
-    if (
-      selectedTool !== "docx" &&
-      selectedTool !== "merge" &&
-      selectedTool !== "compress"
-    ) {
-      setErrorMessage(
-        "This tool is not connected yet. PDF to Word, Merge and Shrink are available."
-      );
-      return;
-    }
-
     if (isMerge && files.length < 2) {
       setErrorMessage("Add at least two PDFs to merge.");
       return;
@@ -92,19 +102,8 @@ function App() {
       setResultFile(null);
     }
 
-    const endpoint =
-      selectedTool === "merge"
-        ? "merge"
-        : selectedTool === "compress"
-          ? "compress"
-          : "pdf-to-word";
-
-    const failureMessage =
-      selectedTool === "merge"
-        ? "Merging failed."
-        : selectedTool === "compress"
-          ? "Compression failed."
-          : "PDF to Word conversion failed.";
+    const { endpoint, extension, failure } = TOOL_API[selectedTool];
+    const failureMessage = failure;
 
     try {
       const formData = new FormData();
@@ -113,6 +112,10 @@ function App() {
         files.forEach((file) => formData.append("files", file));
       } else {
         formData.append("file", files[0]);
+      }
+
+      if (selectedTool === "compress") {
+        formData.append("level", compressLevel);
       }
 
       setProgress(30);
@@ -145,18 +148,21 @@ function App() {
       const blob = await response.blob();
       const downloadUrl = URL.createObjectURL(blob);
 
+      // The server names the file (a multi-page JPG download is a .zip).
       const baseName = files[0].name.replace(/\.pdf$/i, "");
       const fileName =
-        selectedTool === "merge"
-          ? "merged.pdf"
-          : selectedTool === "compress"
-            ? `${baseName}-compressed.pdf`
-            : `${baseName}.docx`;
+        filenameFromHeader(response.headers.get("Content-Disposition")) ??
+        (selectedTool === "merge" ? "merged.pdf" : `${baseName}.${extension}`);
 
       if (selectedTool === "compress") {
         const before = Number(response.headers.get("X-Original-Size"));
         const after = Number(response.headers.get("X-New-Size"));
-        const kb = (n: number) => `${Math.max(1, Math.round(n / 1024))} KB`;
+        const kb = (n: number) =>
+          n >= 1024 * 1024
+            ? `${(n / (1024 * 1024)).toFixed(1)} MB`
+            : n >= 10 * 1024
+              ? `${Math.round(n / 1024)} KB`
+              : `${(n / 1024).toFixed(1)} KB`;
 
         if (before && after) {
           setNote(
@@ -175,9 +181,11 @@ function App() {
       setProgress(100);
     } catch (error) {
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong. Please try again."
+        error instanceof TypeError
+          ? "Could not reach the converter. Make sure the backend is running."
+          : error instanceof Error
+            ? error.message
+            : "Something went wrong. Please try again."
       );
     } finally {
       setConverting(false);
@@ -220,6 +228,27 @@ function App() {
               selectedTool={selectedTool}
               setSelectedTool={handleToolChange}
             />
+
+            {selectedTool === "compress" && (
+              <div className="level" role="group" aria-label="Compression level">
+                <button
+                  type="button"
+                  className={compressLevel === "recommended" ? "on" : ""}
+                  onClick={() => setCompressLevel("recommended")}
+                >
+                  Recommended
+                  <small>Good quality, smaller file</small>
+                </button>
+                <button
+                  type="button"
+                  className={compressLevel === "strong" ? "on" : ""}
+                  onClick={() => setCompressLevel("strong")}
+                >
+                  Strong
+                  <small>Smallest file, softer images</small>
+                </button>
+              </div>
+            )}
 
             <div className="go">
               <button
