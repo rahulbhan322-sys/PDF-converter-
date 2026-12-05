@@ -21,6 +21,12 @@ export interface AiProvider {
   generate(options: GenerateOptions): Promise<string>;
 }
 
+// Chosen after comparing models on real resumes: flash-lite models were fast
+// but too lenient, and the "-latest" alias was sometimes very slow. Google does
+// retire versions, so if reviews start failing with "model not available",
+// set GEMINI_MODEL in backend/.env.
+export const DEFAULT_MODEL = "gemini-3.5-flash";
+
 /** Used when no API key is set, so the feature fails with a clear message. */
 export class UnconfiguredProvider implements AiProvider {
   async generate(): Promise<string> {
@@ -94,6 +100,12 @@ export class GeminiProvider implements AiProvider {
         502
       );
     }
+    if (response.status === 404) {
+      throw new ConversionError(
+        "The AI model is not available. Change GEMINI_MODEL on the server.",
+        502
+      );
+    }
     if (!response.ok) {
       throw new ConversionError("The AI service had a problem. Please try again.", 502);
     }
@@ -119,5 +131,5 @@ export class GeminiProvider implements AiProvider {
 export function providerFromEnv(): AiProvider {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return new UnconfiguredProvider();
-  return new GeminiProvider(key, process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash");
+  return new GeminiProvider(key, process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL);
 }

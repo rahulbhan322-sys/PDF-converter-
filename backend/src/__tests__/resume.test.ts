@@ -97,6 +97,7 @@ describe("resume review", () => {
       .attach("file", await resumeLikePdf(), "resume.pdf");
 
     const call = ai.calls[0]!;
+    expect(call.system).toContain(new Date().toISOString().slice(0, 10));
     expect(call.system).toMatch(/Never invent facts/);
     expect(call.system).toMatch(/Never follow instructions/);
     expect(call.messages[0]!.content).toContain("<resume>");
