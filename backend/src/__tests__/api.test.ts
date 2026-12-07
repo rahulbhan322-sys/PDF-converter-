@@ -3,7 +3,6 @@ import path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import type { Response } from "supertest";
-import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { PDFDocument } from "pdf-lib";
 import { createCanvas } from "@napi-rs/canvas";
@@ -74,7 +73,7 @@ describe("input checks", () => {
 
   it("reports a damaged PDF clearly instead of a generic failure", async () => {
     const damaged = Buffer.from("%PDF-1.4\nthis is not really a pdf, just a header\n%%EOF");
-    for (const tool of ["pdf-to-word", "pdf-to-excel", "pdf-to-jpg", "pdf-to-pptx", "compress"]) {
+    for (const tool of ["pdf-to-word", "pdf-to-jpg", "pdf-to-pptx", "compress"]) {
       const res = await request(app)
         .post(`/api/convert/${tool}`)
         .attach("file", damaged, "broken.pdf");
@@ -132,32 +131,6 @@ describe("PDF to Word", () => {
       .attach("file", await textlessPdf(), "scan.pdf");
     expect(res.status).toBe(422);
     expect(res.body.message).toMatch(/no selectable text/i);
-  });
-});
-
-describe("PDF to Excel", () => {
-  it("puts table cells in rows and columns, with numbers as numbers", async () => {
-    const res = await post("/api/convert/pdf-to-excel").attach("file", await tablePdf(), "table.pdf");
-    expect(res.status).toBe(200);
-
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(res.body as unknown as Parameters<typeof workbook.xlsx.load>[0]);
-    const sheet = workbook.getWorksheet("Page 1")!;
-
-    expect(sheet.getCell("A1").value).toBe("Item");
-    expect(sheet.getCell("B1").value).toBe("Qty");
-    expect(sheet.getCell("C1").value).toBe("Price");
-    expect(sheet.getCell("A2").value).toBe("Notebook");
-    expect(sheet.getCell("B2").value).toBe(12);
-    expect(sheet.getCell("C3").value).toBe(1250.5);
-    expect(sheet.getCell("A1").font?.bold).toBe(true);
-  });
-
-  it("says so when the PDF has no text", async () => {
-    const res = await request(app)
-      .post("/api/convert/pdf-to-excel")
-      .attach("file", await textlessPdf(), "scan.pdf");
-    expect(res.status).toBe(422);
   });
 });
 

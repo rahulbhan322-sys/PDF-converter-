@@ -5,7 +5,6 @@ import fs from "fs";
 import path from "path";
 import { ConversionError } from "../errors.js";
 import { convertPdfToWord } from "../services/conversionService.js";
-import { convertPdfToExcel } from "../services/excelService.js";
 import { convertPdfToJpg } from "../services/imageService.js";
 import { convertPdfToPowerPoint } from "../services/pptxService.js";
 import { ensureUsablePdf } from "../services/pdfGuards.js";
@@ -136,16 +135,6 @@ router.post(
     const file = firstFile(req);
     const outputPath = await convertPdfToWord(input!, outputDirectory);
     return { outputPath, downloadName: `${safeBaseName(file)}.docx` };
-  })
-);
-
-router.post(
-  "/pdf-to-excel",
-  upload.single("file"),
-  handle(1, async ([input], req) => {
-    const file = firstFile(req);
-    const result = await convertPdfToExcel(input!, outputDirectory, safeBaseName(file));
-    return { outputPath: result.outputPath, downloadName: result.downloadName };
   })
 );
 

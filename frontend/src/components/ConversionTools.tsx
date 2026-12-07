@@ -1,7 +1,6 @@
 
 export type ConversionType =
   | "docx"
-  | "xlsx"
   | "pptx"
   | "jpg"
   | "jpg2pdf"
@@ -22,12 +21,6 @@ const tools: Tool[] = [
     label: "PDF to Word",
     icon: "W",
     color: "#2b6cf0",
-  },
-  {
-    id: "xlsx",
-    label: "PDF to Excel",
-    icon: "X",
-    color: "#17935a",
   },
   {
     id: "pptx",

@@ -19,7 +19,6 @@ const TOOL_API: Record<
   { endpoint: string; extension: string; failure: string }
 > = {
   docx: { endpoint: "pdf-to-word", extension: "docx", failure: "PDF to Word conversion failed." },
-  xlsx: { endpoint: "pdf-to-excel", extension: "xlsx", failure: "PDF to Excel conversion failed." },
   pptx: { endpoint: "pdf-to-pptx", extension: "pptx", failure: "PDF to PowerPoint conversion failed." },
   jpg: { endpoint: "pdf-to-jpg", extension: "jpg", failure: "PDF to JPG conversion failed." },
   jpg2pdf: { endpoint: "jpg-to-pdf", extension: "pdf", failure: "JPG to PDF conversion failed." },
@@ -88,8 +87,6 @@ function App() {
         return "Create smaller PDF";
       case "merge":
         return "Merge PDFs";
-      case "xlsx":
-        return "Convert to Excel";
       case "pptx":
         return "Convert to PowerPoint";
       case "jpg":
