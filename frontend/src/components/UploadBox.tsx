@@ -1,11 +1,53 @@
 
 import { useRef, useState } from "react";
 
+export type UploadKind = "pdf" | "image" | "word";
+
+const KINDS: Record<
+  UploadKind,
+  {
+    accept: string;
+    badge: string;
+    one: string;
+    many: string;
+    wrong: string;
+    matches: (file: File) => boolean;
+  }
+> = {
+  pdf: {
+    accept: "application/pdf",
+    badge: "PDF",
+    one: "PDF",
+    many: "PDFs",
+    wrong: "That file is not a PDF. Choose a .pdf file.",
+    matches: (f) =>
+      f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"),
+  },
+  image: {
+    accept: "image/jpeg,image/png,.jpg,.jpeg,.png",
+    badge: "IMG",
+    one: "picture",
+    many: "pictures",
+    wrong: "Only JPG and PNG pictures are supported.",
+    matches: (f) => /\.(jpe?g|png)$/i.test(f.name),
+  },
+  word: {
+    accept:
+      ".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword",
+    badge: "DOC",
+    one: "Word file",
+    many: "Word files",
+    wrong: "That is not a Word file. Choose a .docx or .doc file.",
+    matches: (f) => /\.docx?$/i.test(f.name),
+  },
+};
+
 interface UploadBoxProps {
   files: File[];
   setFiles: (files: File[]) => void;
   multiple?: boolean;
   maxMb?: number;
+  kind?: UploadKind;
 }
 
 function UploadBox({
@@ -13,7 +55,9 @@ function UploadBox({
   setFiles,
   multiple = false,
   maxMb = 50,
+  kind = "pdf",
 }: UploadBoxProps) {
+  const spec = KINDS[kind];
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
@@ -24,11 +68,8 @@ function UploadBox({
     const accepted: File[] = [];
 
     for (const file of Array.from(incoming)) {
-      if (
-        file.type !== "application/pdf" &&
-        !file.name.toLowerCase().endsWith(".pdf")
-      ) {
-        setError("That file is not a PDF. Choose a .pdf file.");
+      if (!spec.matches(file)) {
+        setError(spec.wrong);
         return;
       }
 
@@ -81,7 +122,7 @@ function UploadBox({
       >
         <div className="upload-icon">↑</div>
 
-        <b>{multiple ? "Drop your PDFs here" : "Drop your PDF here"}</b>
+        <b>{`Drop your ${multiple ? spec.many : spec.one} here`}</b>
 
         <span>
           or click to browse. Files up to {maxMb} MB.
@@ -90,7 +131,7 @@ function UploadBox({
         <input
           ref={inputRef}
           type="file"
-          accept="application/pdf"
+          accept={spec.accept}
           multiple={multiple}
           hidden
           onChange={(event) => {
@@ -104,7 +145,7 @@ function UploadBox({
 
       {files.map((file, index) => (
         <div className="file on" key={`${file.name}-${index}`}>
-          <i>PDF</i>
+          <i>{spec.badge}</i>
 
           <span>{file.name}</span>
 

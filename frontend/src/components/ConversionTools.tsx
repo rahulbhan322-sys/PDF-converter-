@@ -4,6 +4,8 @@ export type ConversionType =
   | "xlsx"
   | "pptx"
   | "jpg"
+  | "jpg2pdf"
+  | "word2pdf"
   | "compress"
   | "merge";
 
@@ -38,6 +40,18 @@ const tools: Tool[] = [
     label: "PDF to JPG",
     icon: "J",
     color: "#d6397f",
+  },
+  {
+    id: "jpg2pdf",
+    label: "JPG to PDF",
+    icon: "J",
+    color: "#8a4fd6",
+  },
+  {
+    id: "word2pdf",
+    label: "Word to PDF",
+    icon: "W",
+    color: "#1f4fbf",
   },
   {
     id: "compress",

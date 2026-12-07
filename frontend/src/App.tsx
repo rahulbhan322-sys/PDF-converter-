@@ -7,6 +7,7 @@ import { ResumeReview } from "./components/ResumeReview";
 import { Privacy } from "./components/Privacy";
 import { API_URL } from "./api";
 import { UploadBox } from "./components/UploadBox";
+import type { UploadKind } from "./components/UploadBox";
 import { ConversionTools } from "./components/ConversionTools";
 import type { ConversionType } from "./components/ConversionTools";
 import { ResultBox } from "./components/ResultBox";
@@ -21,9 +22,20 @@ const TOOL_API: Record<
   xlsx: { endpoint: "pdf-to-excel", extension: "xlsx", failure: "PDF to Excel conversion failed." },
   pptx: { endpoint: "pdf-to-pptx", extension: "pptx", failure: "PDF to PowerPoint conversion failed." },
   jpg: { endpoint: "pdf-to-jpg", extension: "jpg", failure: "PDF to JPG conversion failed." },
+  jpg2pdf: { endpoint: "jpg-to-pdf", extension: "pdf", failure: "JPG to PDF conversion failed." },
+  word2pdf: { endpoint: "word-to-pdf", extension: "pdf", failure: "Word to PDF conversion failed." },
   compress: { endpoint: "compress", extension: "pdf", failure: "Compression failed." },
   merge: { endpoint: "merge", extension: "pdf", failure: "Merging failed." },
 };
+
+// What each tool takes in, and whether it takes several files at once.
+function inputKind(tool: ConversionType): UploadKind {
+  if (tool === "jpg2pdf") return "image";
+  if (tool === "word2pdf") return "word";
+  return "pdf";
+}
+
+const takesMany = (tool: ConversionType) => tool === "merge" || tool === "jpg2pdf";
 
 function filenameFromHeader(header: string | null): string | null {
   if (!header) return null;
@@ -47,15 +59,19 @@ function App() {
     "recommended"
   );
 
-  const isMerge = selectedTool === "merge";
+  const isMulti = takesMany(selectedTool);
+  const kind = inputKind(selectedTool);
   const selectedFile = files[0] ?? null;
 
   const handleToolChange = (tool: ConversionType) => {
     setSelectedTool(tool);
     setErrorMessage("");
     setNote("");
-    // Only merge keeps multiple files; otherwise keep just the first.
-    if (tool !== "merge" && files.length > 1) {
+    if (inputKind(tool) !== kind) {
+      // A PDF is not a valid Word file or picture, so start over.
+      setFiles([]);
+    } else if (!takesMany(tool) && files.length > 1) {
+      // Only merge and JPG to PDF keep several files; otherwise keep the first.
       setFiles(files.slice(0, 1));
     }
   };
@@ -78,6 +94,10 @@ function App() {
         return "Convert to PowerPoint";
       case "jpg":
         return "Convert to JPG";
+      case "jpg2pdf":
+        return "Create PDF";
+      case "word2pdf":
+        return "Convert to PDF";
       default:
         return "Convert to Word";
     }
@@ -85,11 +105,17 @@ function App() {
 
   const handleConvert = async () => {
     if (files.length === 0) {
-      setErrorMessage("Please select a PDF first.");
+      setErrorMessage(
+        kind === "image"
+          ? "Please select a picture first."
+          : kind === "word"
+            ? "Please select a Word file first."
+            : "Please select a PDF first."
+      );
       return;
     }
 
-    if (isMerge && files.length < 2) {
+    if (selectedTool === "merge" && files.length < 2) {
       setErrorMessage("Add at least two PDFs to merge.");
       return;
     }
@@ -110,7 +136,7 @@ function App() {
     try {
       const formData = new FormData();
 
-      if (isMerge) {
+      if (isMulti) {
         files.forEach((file) => formData.append("files", file));
       } else {
         formData.append("file", files[0]);
@@ -151,7 +177,7 @@ function App() {
       const downloadUrl = URL.createObjectURL(blob);
 
       // The server names the file (a multi-page JPG download is a .zip).
-      const baseName = files[0].name.replace(/\.pdf$/i, "");
+      const baseName = files[0].name.replace(/\.[^.]+$/, "");
       const fileName =
         filenameFromHeader(response.headers.get("Content-Disposition")) ??
         (selectedTool === "merge" ? "merged.pdf" : `${baseName}.${extension}`);
@@ -233,7 +259,8 @@ function App() {
             <UploadBox
               files={files}
               setFiles={setFiles}
-              multiple={isMerge}
+              multiple={isMulti}
+              kind={kind}
             />
 
             <ConversionTools
@@ -280,11 +307,15 @@ function App() {
               <span className="msg">
                 {errorMessage ||
                   (converting
-                    ? "Converting your PDF..."
+                    ? "Converting your file..."
                     : resultFile
                       ? note || "Conversion complete. Your file is ready."
                       : !selectedFile
-                        ? "Add a PDF to begin."
+                        ? kind === "image"
+                          ? "Add one or more pictures to begin."
+                          : kind === "word"
+                            ? "Add a Word file to begin."
+                            : "Add a PDF to begin."
                         : "Ready to convert.")}
               </span>
             </div>

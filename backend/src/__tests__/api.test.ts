@@ -6,7 +6,11 @@ import type { Response } from "supertest";
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { PDFDocument } from "pdf-lib";
+import { createCanvas } from "@napi-rs/canvas";
+import { Document, Packer, Paragraph, TextRun } from "docx";
 import { createApp } from "../app.js";
+import { jpegOrientation } from "../services/imageToPdfService.js";
+import { officeAvailable } from "../services/wordToPdfService.js";
 import { outputDirectory, uploadDirectory } from "../routes/conversionRoutes.js";
 import {
   encryptedPdf,
@@ -210,6 +214,97 @@ describe("merge", () => {
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/at least 2/i);
   });
+});
+
+describe("JPG to PDF", () => {
+  function picture(width: number, height: number, type: "jpeg" | "png") {
+    const canvas = createCanvas(width, height);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#3a7bd5";
+    ctx.fillRect(0, 0, width, height);
+    return type === "jpeg" ? canvas.toBuffer("image/jpeg", 80) : canvas.toBuffer("image/png");
+  }
+
+  it("makes one page per picture, in order, turning wide pictures sideways", async () => {
+    const res = await post("/api/convert/jpg-to-pdf")
+      .attach("files", picture(600, 800, "jpeg"), "a.jpg")
+      .attach("files", picture(900, 400, "png"), "b.png");
+    expect(res.status).toBe(200);
+    expect(res.headers["content-disposition"]).toMatch(/images\.pdf/);
+
+    const pdf = await PDFDocument.load(res.body as Buffer);
+    expect(pdf.getPageCount()).toBe(2);
+    const first = pdf.getPage(0).getSize();
+    const second = pdf.getPage(1).getSize();
+    expect(first.height).toBeGreaterThan(first.width);
+    expect(second.width).toBeGreaterThan(second.height);
+  });
+
+  it("rejects files that are not JPG or PNG", async () => {
+    const res = await request(app)
+      .post("/api/convert/jpg-to-pdf")
+      .attach("files", Buffer.from("not a picture"), "a.jpg");
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/JPG and PNG/);
+  });
+
+  it("needs at least one picture", async () => {
+    const res = await request(app).post("/api/convert/jpg-to-pdf");
+    expect(res.status).toBe(400);
+  });
+
+  it("reads the rotation a phone stores in a photo", () => {
+    // A tiny JPEG header with an EXIF block that says "rotate 90° clockwise" (6).
+    const exif = Buffer.from([
+      0xff, 0xd8, 0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
+      0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08, 0x00, 0x01,
+      0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0xff, 0xda,
+    ]);
+    expect(jpegOrientation(exif)).toBe(6);
+    expect(jpegOrientation(picture(10, 10, "jpeg"))).toBe(1);
+  });
+});
+
+describe.skipIf(!officeAvailable())("Word to PDF", () => {
+  async function wordFile(text: string): Promise<Buffer> {
+    const doc = new Document({
+      sections: [{ children: [new Paragraph({ children: [new TextRun(text)] })] }],
+    });
+    return Packer.toBuffer(doc);
+  }
+
+  it("turns a .docx into a PDF with the same text", async () => {
+    const res = await post("/api/convert/word-to-pdf").attach(
+      "file",
+      await wordFile("Quarterly report for the team"),
+      "report.docx"
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers["content-disposition"]).toMatch(/report\.pdf/);
+
+    const body = res.body as Buffer;
+    expect(body.subarray(0, 5).toString()).toBe("%PDF-");
+    const pdf = await PDFDocument.load(body);
+    expect(pdf.getPageCount()).toBe(1);
+  }, 120_000);
+
+  it("rejects a file that is not a Word document", async () => {
+    const res = await request(app)
+      .post("/api/convert/word-to-pdf")
+      .attach("file", Buffer.from("just text"), "notes.docx");
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/not a Word file/i);
+  });
+
+  it("reports a damaged Word file instead of failing", async () => {
+    const broken = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from("garbage")]);
+    const res = await request(app)
+      .post("/api/convert/word-to-pdf")
+      .attach("file", broken, "broken.docx");
+    expect(res.status).toBe(422);
+    expect(res.body.message).toMatch(/could not be converted/i);
+  }, 120_000);
 });
 
 describe("compress", () => {

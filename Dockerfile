@@ -22,8 +22,10 @@ RUN npm run build && npm prune --omit=dev
 # 3. Small runtime image
 FROM node:22-slim
 # Fonts are needed to draw PDFs that do not embed theirs (PDF to JPG / PowerPoint).
+# LibreOffice Writer does the Word to PDF conversion.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends fonts-liberation fontconfig \
+    libreoffice-writer default-jre-headless \
  && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production \

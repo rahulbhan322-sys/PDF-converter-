@@ -9,6 +9,8 @@ import { convertPdfToExcel } from "../services/excelService.js";
 import { convertPdfToJpg } from "../services/imageService.js";
 import { convertPdfToPowerPoint } from "../services/pptxService.js";
 import { ensureUsablePdf } from "../services/pdfGuards.js";
+import { convertImagesToPdf, detectImage } from "../services/imageToPdfService.js";
+import { convertWordToPdf, detectWord } from "../services/wordToPdfService.js";
 import {
   compressPdf,
   mergePdfs,
@@ -61,7 +63,27 @@ function sendError(res: express.Response, error: unknown): void {
   });
 }
 
-function handle(minFiles: number, job: Job): RequestHandler {
+type InputKind = "pdf" | "image" | "word";
+
+const INPUT_NOUN: Record<InputKind, string> = {
+  pdf: "PDF",
+  image: "JPG or PNG picture",
+  word: "Word (.docx or .doc) file",
+};
+
+function ensureUsableInput(kind: InputKind, filePath: string): Promise<void> | void {
+  if (kind === "pdf") return ensureUsablePdf(filePath);
+
+  const head = fs.readFileSync(filePath).subarray(0, 16);
+  if (kind === "image" && !detectImage(head)) {
+    throw new ConversionError("Only JPG and PNG pictures are supported.", 400);
+  }
+  if (kind === "word" && !detectWord(head)) {
+    throw new ConversionError("That is not a Word file. Choose a .docx or .doc file.", 400);
+  }
+}
+
+function handle(minFiles: number, job: Job, kind: InputKind = "pdf"): RequestHandler {
   return async (req, res) => {
     const files = uploadedFiles(req);
     const cleanup = () => files.forEach((f) => fs.unlink(f.path, () => {}));
@@ -70,13 +92,13 @@ function handle(minFiles: number, job: Job): RequestHandler {
       if (files.length < minFiles) {
         throw new ConversionError(
           minFiles > 1
-            ? `Please upload at least ${minFiles} PDF files.`
-            : "Please upload a PDF file.",
+            ? `Please upload at least ${minFiles} ${INPUT_NOUN[kind]}s.`
+            : `Please upload a ${INPUT_NOUN[kind]}.`,
           400
         );
       }
 
-      for (const file of files) await ensureUsablePdf(file.path);
+      for (const file of files) await ensureUsableInput(kind, file.path);
 
       const result = await job(
         files.map((f) => f.path),
@@ -103,7 +125,7 @@ const router = express.Router();
 
 function firstFile(req: Request): Express.Multer.File {
   const file = uploadedFiles(req)[0];
-  if (!file) throw new ConversionError("Please upload a PDF file.", 400);
+  if (!file) throw new ConversionError("Please upload a file.", 400);
   return file;
 }
 
@@ -145,6 +167,34 @@ router.post(
     const result = await convertPdfToJpg(input!, outputDirectory, safeBaseName(file));
     return { outputPath: result.outputPath, downloadName: result.downloadName };
   })
+);
+
+router.post(
+  "/jpg-to-pdf",
+  upload.array("files", MAX_FILES),
+  handle(
+    1,
+    async (inputs) => {
+      const outputPath = await convertImagesToPdf(inputs, outputDirectory);
+      return { outputPath, downloadName: "images.pdf" };
+    },
+    "image"
+  )
+);
+
+router.post(
+  "/word-to-pdf",
+  upload.single("file"),
+  handle(
+    1,
+    async ([input], req) => {
+      const file = firstFile(req);
+      const kind = detectWord(fs.readFileSync(input!).subarray(0, 16)) ?? "docx";
+      const outputPath = await convertWordToPdf(input!, outputDirectory, kind);
+      return { outputPath, downloadName: `${safeBaseName(file)}.pdf` };
+    },
+    "word"
+  )
 );
 
 router.post(
