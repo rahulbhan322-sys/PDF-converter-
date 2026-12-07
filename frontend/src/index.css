@@ -573,6 +573,10 @@ h1 {
 }
 
 /* Resume check */
+.go-spaced {
+  margin-top: 20px;
+}
+
 .result-card {
   margin-top: 20px;
 }

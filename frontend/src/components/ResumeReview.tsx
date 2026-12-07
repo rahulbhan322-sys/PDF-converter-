@@ -176,7 +176,7 @@ function ResumeReview() {
       <section className="card">
         <UploadBox files={files} setFiles={handleFiles} maxMb={10} />
 
-        <div className="go">
+        <div className="go go-spaced">
           <button
             className="cta"
             onClick={runReview}
