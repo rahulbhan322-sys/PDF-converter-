@@ -49,7 +49,7 @@ export function createApp(options: AppOptions = {}) {
   app.get("/api/health", (_req, res) => {
     res.json({
       status: "OK",
-      message: "PDF Converter backend is running",
+      message: "PDF Toolbox backend is running",
     });
   });
 

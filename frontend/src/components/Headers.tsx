@@ -11,7 +11,7 @@ interface HeaderProps {
 function Header({ design, setDesign, view, setView }: HeaderProps) {
   return (
     <header>
-      <div className="logo">PDF Converter</div>
+      <div className="logo">PDF Toolbox</div>
 
       <nav className="nav" aria-label="Sections">
         <button

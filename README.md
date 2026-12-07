@@ -1,4 +1,4 @@
-# PDF Converter
+# PDF Toolbox
 
 A small web app for working with PDFs. Files are processed by your own server and deleted as soon as the download finishes.
 
