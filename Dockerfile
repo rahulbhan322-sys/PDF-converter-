@@ -30,7 +30,8 @@ RUN apt-get update \
 
 ENV NODE_ENV=production \
     PORT=10000 \
-    TRUST_PROXY=1
+    TRUST_PROXY=1 \
+    NODE_OPTIONS=--max-old-space-size=384
 
 WORKDIR /app/backend
 COPY --from=backend /app/backend/node_modules ./node_modules

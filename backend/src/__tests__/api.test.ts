@@ -125,6 +125,16 @@ describe("PDF to Word", () => {
     expect(joined).toContain("tests for the checkout flow and reported defects");
   });
 
+  it("turns down a PDF that is too long instead of running the server out of memory", async () => {
+    const doc = await PDFDocument.create();
+    for (let i = 0; i < 81; i++) doc.addPage([300, 300]);
+    const res = await request(app)
+      .post("/api/convert/pdf-to-word")
+      .attach("file", Buffer.from(await doc.save()), "long.pdf");
+    expect(res.status).toBe(413);
+    expect(res.body.message).toMatch(/81 pages/);
+  });
+
   it("says so when the PDF has no text", async () => {
     const res = await request(app)
       .post("/api/convert/pdf-to-word")

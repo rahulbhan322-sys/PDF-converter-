@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import PDFParser from "pdf2json";
+import { PDFDocument } from "pdf-lib";
 import {
   AlignmentType,
   Document,
@@ -278,6 +279,27 @@ function toParagraph(block: Block): Paragraph {
   const children: TextRun[] = [];
   let prev: Span | null = null;
   let stripped = false;
+  let pending: {
+    text: string;
+    tab: boolean;
+    bold: boolean;
+    italic: boolean;
+    size: number;
+  } | null = null;
+
+  const flush = () => {
+    if (!pending) return;
+    children.push(
+      new TextRun({
+        children: pending.tab ? [new Tab(), pending.text] : [pending.text],
+        bold: pending.bold,
+        italics: pending.italic,
+        size: Math.round(pending.size * 2),
+        font: "Arial",
+      })
+    );
+    pending = null;
+  };
 
   for (const span of block.text) {
     let text = span.text;
@@ -302,18 +324,30 @@ function toParagraph(block: Block): Paragraph {
 
     const runText = needsSpace ? ` ${text}` : text;
 
-    children.push(
-      new TextRun({
-        children: needsTab ? [new Tab(), runText.trimStart()] : [runText],
+    // Many PDFs store every word as its own item. Joining neighbours that share
+    // a style keeps the Word file (and the memory used to build it) small.
+    if (
+      pending &&
+      !needsTab &&
+      pending.bold === span.bold &&
+      pending.italic === span.italic &&
+      pending.size === span.size
+    ) {
+      pending.text += runText;
+    } else {
+      flush();
+      pending = {
+        text: needsTab ? runText.trimStart() : runText,
+        tab: needsTab,
         bold: span.bold,
-        italics: span.italic,
-        size: Math.round(span.size * 2),
-        font: "Arial",
-      })
-    );
+        italic: span.italic,
+        size: span.size,
+      };
+    }
 
     if (span.width > 0) prev = span;
   }
+  flush();
 
   const isHeading = block.heading;
 
@@ -330,7 +364,26 @@ function toParagraph(block: Block): Paragraph {
   });
 }
 
-export async function convertPdfToWord(
+// A long, text-heavy PDF can need hundreds of MB to read and rebuild. Past this
+// size the whole server could run out of memory and restart for everyone.
+export const MAX_WORD_PAGES = 80;
+
+// Run one conversion at a time so two big files cannot add up to too much memory.
+let wordQueue: Promise<unknown> = Promise.resolve();
+
+export function convertPdfToWord(
+  inputPdfPath: string,
+  outputDirectory: string
+): Promise<string> {
+  const next = wordQueue.then(
+    () => convertPdfToWordNow(inputPdfPath, outputDirectory),
+    () => convertPdfToWordNow(inputPdfPath, outputDirectory)
+  );
+  wordQueue = next.catch(() => {});
+  return next;
+}
+
+async function convertPdfToWordNow(
   inputPdfPath: string,
   outputDirectory: string
 ): Promise<string> {
@@ -338,6 +391,19 @@ export async function convertPdfToWord(
   const outputDir = path.resolve(outputDirectory);
 
   fs.mkdirSync(outputDir, { recursive: true });
+
+  let pageCount = 0;
+  try {
+    pageCount = (await PDFDocument.load(fs.readFileSync(inputPath), { updateMetadata: false })).getPageCount();
+  } catch {
+    // Unreadable files are reported by the parser below.
+  }
+  if (pageCount > MAX_WORD_PAGES) {
+    throw new ConversionError(
+      `This PDF has ${pageCount} pages. PDF to Word handles up to ${MAX_WORD_PAGES} pages at a time. Split the PDF into parts and convert each one.`,
+      413
+    );
+  }
 
   const pdfData = await parsePdf(inputPath);
   const paragraphs: Paragraph[] = [];
@@ -374,6 +440,9 @@ export async function convertPdfToWord(
     for (const block of blocks) {
       paragraphs.push(toParagraph(block));
     }
+
+    // Done with this page's raw text: let it be freed before the next page.
+    page.Texts = [];
   }
 
   if (paragraphs.length === 0) {
