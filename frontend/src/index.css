@@ -950,15 +950,52 @@ button:focus-visible,
   text-align: center;
 }
 
-.foot button {
-  background: none;
-  border: 0;
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  margin-bottom: 12px;
+}
+
+.foot a {
   color: var(--muted);
   font-size: 14px;
   text-decoration: underline;
   cursor: pointer;
 }
 
-.foot button:hover {
+.foot a:hover,
+.foot a[aria-current="page"] {
   color: var(--ink);
+}
+
+/* Per-tool explanation under the converter */
+.info {
+  margin-top: 28px;
+  max-width: 68ch;
+}
+
+.info h2 {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-size: 22px;
+  margin: 22px 0 8px;
+}
+
+.info h3 {
+  font-size: 16px;
+  margin: 14px 0 4px;
+}
+
+.info ol,
+.info ul {
+  margin: 0 0 10px;
+  padding-left: 22px;
+  line-height: 1.6;
+}
+
+.info p {
+  margin: 0 0 10px;
+  line-height: 1.6;
+  color: var(--muted);
 }

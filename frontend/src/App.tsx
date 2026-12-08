@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import Header from "./components/Headers";
 import type { View } from "./components/Headers";
@@ -11,6 +11,7 @@ import type { UploadKind } from "./components/UploadBox";
 import { ConversionTools } from "./components/ConversionTools";
 import type { ConversionType } from "./components/ConversionTools";
 import { ResultBox } from "./components/ResultBox";
+import { PAGES, pageForPath, pathForTool } from "./pages";
 
 type Design = "paper" | "pop";
 
@@ -49,21 +50,50 @@ type ConversionResult = {
 
 function App() {
   const [design, setDesign] = useState<Design>("paper");
-  const [view, setView] = useState<View>("convert");
   const [files, setFiles] = useState<File[]>([]);
-  const [selectedTool, setSelectedTool] =
-    useState<ConversionType>("docx");
   const [note, setNote] = useState("");
   const [compressLevel, setCompressLevel] = useState<"recommended" | "strong">(
     "recommended"
   );
+
+  // Every tool has its own address (for example /jpg-to-pdf), so the page and
+  // the selected tool come from the address, not from hidden state.
+  const [path, setPath] = useState(() => window.location.pathname);
+  const page = pageForPath(path);
+  const view: View = page.view;
+  const selectedTool: ConversionType = page.tool ?? "docx";
+
+  const navigate = (to: string) => {
+    if (to !== window.location.pathname) window.history.pushState(null, "", to);
+    setPath(to);
+    window.scrollTo(0, 0);
+  };
+
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // The server already puts the right title in the HTML; this keeps the tab
+  // title and description right when someone clicks between tools.
+  useEffect(() => {
+    const title = document.querySelector("title");
+    if (title) title.textContent = page.title;
+    document
+      .querySelector('meta[name="description"]')
+      ?.setAttribute("content", page.description);
+  }, [page]);
+
+  const setView = (next: View) =>
+    navigate(next === "resume" ? "/resume-check" : next === "privacy" ? "/privacy" : "/");
 
   const isMulti = takesMany(selectedTool);
   const kind = inputKind(selectedTool);
   const selectedFile = files[0] ?? null;
 
   const handleToolChange = (tool: ConversionType) => {
-    setSelectedTool(tool);
+    navigate(pathForTool(tool));
     setErrorMessage("");
     setNote("");
     if (inputKind(tool) !== kind) {
@@ -245,12 +275,9 @@ function App() {
           <ResumeReview />
         ) : (
         <main>
-          <h1>Change any PDF into what you need</h1>
+          <h1>{page.h1}</h1>
 
-          <p className="sub">
-            Drop in a file, pick the format you want,
-            and download the result. No sign-up.
-          </p>
+          <p className="sub">{page.intro}</p>
 
           <section className="card">
             <UploadBox
@@ -324,11 +351,65 @@ function App() {
               />
             )}
           </section>
+
+          {page.steps && (
+            <section className="info" aria-label={`About ${page.label}`}>
+              <h2>How it works</h2>
+              <ol>
+                {page.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+
+              {page.points && (
+                <ul>
+                  {page.points.map((point) => (
+                    <li key={point}>{point}</li>
+                  ))}
+                </ul>
+              )}
+
+              {page.faq && (
+                <>
+                  <h2>Questions</h2>
+                  {page.faq.map(([question, answer]) => (
+                    <div key={question} className="qa">
+                      <h3>{question}</h3>
+                      <p>{answer}</p>
+                    </div>
+                  ))}
+                </>
+              )}
+            </section>
+          )}
         </main>
         )}
 
         <footer className="foot">
-          <button onClick={() => setView("privacy")}>Privacy and terms</button>
+          <nav aria-label="All tools">
+            {PAGES.filter((p) => p.path !== "/" && p.view !== "privacy").map((p) => (
+              <a
+                key={p.path}
+                href={p.path}
+                aria-current={p.path === page.path ? "page" : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  navigate(p.path);
+                }}
+              >
+                {p.label}
+              </a>
+            ))}
+          </nav>
+          <a
+            href="/privacy"
+            onClick={(event) => {
+              event.preventDefault();
+              navigate("/privacy");
+            }}
+          >
+            Privacy and terms
+          </a>
         </footer>
       </div>
     </div>

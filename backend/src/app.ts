@@ -9,6 +9,7 @@ import conversionRoutes from "./routes/conversionRoutes.js";
 import { createResumeRoutes } from "./routes/resumeRoutes.js";
 import { providerFromEnv } from "./ai/provider.js";
 import type { AiProvider } from "./ai/provider.js";
+import { SEO_PAGES, findPage, renderPage, robotsTxt, siteUrl, sitemapXml } from "./seo.js";
 
 type AppOptions = {
   /** Lets tests supply a fake AI. Defaults to Gemini when a key is set. */
@@ -84,12 +85,28 @@ export function createApp(options: AppOptions = {}) {
   const staticDir = options.staticDir;
   if (staticDir && fs.existsSync(path.join(staticDir, "index.html"))) {
     app.use(express.static(staticDir, { index: false, maxAge: "1h" }));
+
+    app.get("/robots.txt", (req, res) => {
+      res.type("text/plain").send(robotsTxt(siteUrl(req)));
+    });
+    app.get("/sitemap.xml", (req, res) => {
+      res.type("application/xml").send(sitemapXml(siteUrl(req)));
+    });
+
+    const shell = fs.readFileSync(path.join(staticDir, "index.html"), "utf8");
     app.use((req, res, next) => {
       if (req.method !== "GET" || req.path.startsWith("/api")) {
         next();
         return;
       }
-      res.sendFile(path.join(staticDir, "index.html"));
+      // Each known address gets its own title, description and canonical link
+      // in the HTML itself, so search engines do not have to run the script.
+      // Unknown addresses still show the site, but with a 404 status.
+      const page = findPage(req.path);
+      res
+        .status(page ? 200 : 404)
+        .type("html")
+        .send(renderPage(shell, page ?? SEO_PAGES[0]!, siteUrl(req)));
     });
   }
 

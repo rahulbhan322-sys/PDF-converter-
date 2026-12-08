@@ -46,6 +46,7 @@ Copy `backend/.env.example` and `frontend/.env.example` if you want to change th
 - `GEMINI_API_KEY`, `GEMINI_MODEL` (backend): for the resume tools. Model defaults to `gemini-3.5-flash`. Google retires old versions, so if reviews fail with "model not available", set `GEMINI_MODEL` to a current one.
 - `AI_RATE_LIMIT_MAX` (backend): AI requests per IP per hour. Default `20`.
 - `TRUST_PROXY` (backend): set to `1` when hosted behind a proxy so rate limits count each visitor, not the proxy.
+- `SITE_URL` (backend, optional): the public address, for example `https://pdftoolbox.in`. Used in `sitemap.xml`, `robots.txt` and canonical links. If unset, the address the visitor used is taken instead, so set it once you have a custom domain.
 - `VITE_API_URL` (frontend): where the site finds the API. Default `http://localhost:5000`.
 
 ## Deploy
