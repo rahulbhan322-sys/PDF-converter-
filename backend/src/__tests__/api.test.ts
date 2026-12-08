@@ -12,6 +12,7 @@ import { jpegOrientation } from "../services/imageToPdfService.js";
 import { officeAvailable } from "../services/wordToPdfService.js";
 import { outputDirectory, uploadDirectory } from "../routes/conversionRoutes.js";
 import {
+  denseStyledPdf,
   encryptedPdf,
   imageHeavyPdf,
   resumeLikePdf,
@@ -101,6 +102,21 @@ describe("input checks", () => {
 });
 
 describe("PDF to Word", () => {
+  it("turns away a PDF that needs too much memory, and keeps working afterwards", async () => {
+    process.env.WORD_WORKER_HEAP_MB = "32";
+    try {
+      const heavy = await request(app)
+        .post("/api/convert/pdf-to-word")
+        .attach("file", await denseStyledPdf(20), "heavy.pdf");
+      expect(heavy.status).toBe(413);
+      expect(heavy.body.message).toMatch(/too complex/i);
+    } finally {
+      delete process.env.WORD_WORKER_HEAP_MB;
+    }
+    const normal = await post("/api/convert/pdf-to-word").attach("file", await resumeLikePdf(), "resume.pdf");
+    expect(normal.status).toBe(200);
+  });
+
   it("keeps bold text, bullets and centering", async () => {
     const res = await post("/api/convert/pdf-to-word").attach("file", await resumeLikePdf(), "resume.pdf");
     expect(res.status).toBe(200);

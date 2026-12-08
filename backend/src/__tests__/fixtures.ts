@@ -118,3 +118,28 @@ export async function encryptedPdf(): Promise<Buffer> {
   });
   return Buffer.from(await doc.save());
 }
+
+/** Every word in its own font, size and colour: the kind of PDF that needs a lot of memory to read. */
+export async function denseStyledPdf(pages = 20): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  const fonts = [
+    await doc.embedFont(StandardFonts.Helvetica),
+    await doc.embedFont(StandardFonts.HelveticaBold),
+    await doc.embedFont(StandardFonts.TimesRomanItalic),
+    await doc.embedFont(StandardFonts.Courier),
+  ];
+  const words = "alpha beta gamma delta epsilon zeta theta iota kappa lambda sigma omega".split(" ");
+  for (let p = 0; p < pages; p++) {
+    const page = doc.addPage([595, 842]);
+    for (let line = 0; line < 60; line++) {
+      let x = 40;
+      for (let w = 0; w < 14; w++) {
+        const text = `${words[(p + line + w) % 12]} `;
+        const size = 8 + ((line + w) % 4);
+        page.drawText(text, { x, y: 810 - line * 13, size, font: fonts[(line + w) % 4]! });
+        x += text.length * size * 0.55 + 2;
+      }
+    }
+  }
+  return Buffer.from(await doc.save());
+}

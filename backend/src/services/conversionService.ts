@@ -12,6 +12,7 @@ import {
 } from "docx";
 
 import { ConversionError, NO_TEXT_MESSAGE } from "../errors.js";
+import { runWordWorker } from "./wordWorkerClient.js";
 
 // pdf2json reports positions in "page units"; one unit is 16 PDF points.
 const UNIT_TO_PT = 16;
@@ -375,15 +376,16 @@ export function convertPdfToWord(
   inputPdfPath: string,
   outputDirectory: string
 ): Promise<string> {
-  const next = wordQueue.then(
-    () => convertPdfToWordNow(inputPdfPath, outputDirectory),
-    () => convertPdfToWordNow(inputPdfPath, outputDirectory)
-  );
+  // The work happens in a worker with its own memory cap, so a PDF that is too
+  // heavy only stops that worker instead of crashing the whole server.
+  const run = () => runWordWorker(inputPdfPath, outputDirectory);
+  const next = wordQueue.then(run, run);
   wordQueue = next.catch(() => {});
   return next;
 }
 
-async function convertPdfToWordNow(
+/** Does the conversion in this thread. Used by the worker, and by tests. */
+export async function convertPdfToWordInProcess(
   inputPdfPath: string,
   outputDirectory: string
 ): Promise<string> {
