@@ -61,6 +61,12 @@ describe("search engine pages", () => {
     expect(res.text).toContain('<div id="root">');
   });
 
+  it("answers HEAD requests with the same status as GET", async () => {
+    expect((await request(app).head("/")).status).toBe(200);
+    expect((await request(app).head("/merge-pdf")).status).toBe(200);
+    expect((await request(app).head("/no-such-page")).status).toBe(404);
+  });
+
   it("does not touch the API", async () => {
     expect((await request(app).get("/api/health")).status).toBe(200);
     expect((await request(app).get("/api/nothing")).status).toBe(404);

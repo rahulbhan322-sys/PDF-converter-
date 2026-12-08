@@ -95,7 +95,8 @@ export function createApp(options: AppOptions = {}) {
 
     const shell = fs.readFileSync(path.join(staticDir, "index.html"), "utf8");
     app.use((req, res, next) => {
-      if (req.method !== "GET" || req.path.startsWith("/api")) {
+      // HEAD must get the same status as GET (crawlers and monitors use it).
+      if ((req.method !== "GET" && req.method !== "HEAD") || req.path.startsWith("/api")) {
         next();
         return;
       }
