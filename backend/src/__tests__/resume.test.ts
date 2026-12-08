@@ -297,6 +297,72 @@ describe("Gemini provider", () => {
     }
   });
 
+  it("retries a busy model, then falls back to the second model", async () => {
+    const ok = () => Response.json({ candidates: [{ content: { parts: [{ text: "fine" }] } }] });
+    const ask = (gemini: GeminiProvider) =>
+      gemini.generate({ system: "s", messages: [{ role: "user", content: "hi" }] });
+    const options = { fallbackModel: "backup-model", retryDelayMs: 0 };
+
+    // Busy once, then fine: the same model answers on the second try.
+    let calls: string[] = [];
+    let restore = withFetch((url) => {
+      calls.push(url);
+      return calls.length === 1 ? new Response("{}", { status: 503 }) : ok();
+    });
+    try {
+      expect(await ask(new GeminiProvider("k", "main-model", undefined, options))).toBe("fine");
+      expect(calls).toHaveLength(2);
+      expect(calls.every((u) => u.includes("main-model"))).toBe(true);
+    } finally {
+      restore();
+    }
+
+    // Main model busy twice: the fallback model answers.
+    calls = [];
+    restore = withFetch((url) => {
+      calls.push(url);
+      return url.includes("backup-model") ? ok() : new Response("{}", { status: 503 });
+    });
+    try {
+      expect(await ask(new GeminiProvider("k", "main-model", undefined, options))).toBe("fine");
+      expect(calls.map((u) => (u.includes("backup-model") ? "backup" : "main"))).toEqual([
+        "main",
+        "main",
+        "backup",
+      ]);
+    } finally {
+      restore();
+    }
+
+    // Main model retired (404): the fallback model answers straight away.
+    calls = [];
+    restore = withFetch((url) => {
+      calls.push(url);
+      return url.includes("backup-model") ? ok() : new Response("{}", { status: 404 });
+    });
+    try {
+      const gemini = new GeminiProvider("k", "main-model", undefined, options);
+      expect(await ask(gemini)).toBe("fine");
+      expect(calls).toHaveLength(2);
+      // The retired model is not asked again for a while.
+      expect(await ask(gemini)).toBe("fine");
+      expect(calls).toHaveLength(3);
+    } finally {
+      restore();
+    }
+
+    // Everything busy: a clear "very busy" message, not a vague error.
+    restore = withFetch(() => new Response("{}", { status: 503 }));
+    try {
+      await expect(ask(new GeminiProvider("k", "main-model", undefined, options))).rejects.toMatchObject({
+        status: 503,
+        message: expect.stringMatching(/very busy/i),
+      });
+    } finally {
+      restore();
+    }
+  });
+
   it("maps provider errors to friendly messages without leaking details", async () => {
     const cases: Array<[number, number, RegExp]> = [
       [429, 429, /busy/i],
