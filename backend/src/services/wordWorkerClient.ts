@@ -9,9 +9,12 @@ export type WordWorkerResult =
   | { ok: true; outputPath: string }
   | { ok: false; message: string; status?: number };
 
-// Heap the worker may use before it is stopped. The server itself runs with a
-// 384 MB heap on a 512 MB machine, so this has to stay well below that.
-const DEFAULT_WORKER_HEAP_MB = 256;
+// Memory the worker may use before it is stopped. The server runs on a 512 MB
+// machine, so this has to stay well below that. The small young generation
+// matters most: with the default size a heavy PDF reached about 700 MB before
+// the old-space cap ever tripped, which would have killed the whole server.
+const DEFAULT_WORKER_HEAP_MB = 192;
+const WORKER_YOUNG_GENERATION_MB = 8;
 
 function workerHeapMb(): number {
   const value = Number(process.env.WORD_WORKER_HEAP_MB);
@@ -38,7 +41,10 @@ export function runWordWorker(inputPdfPath: string, outputDirectory: string): Pr
 
     const worker = new Worker(workerFile, {
       workerData: { inputPdfPath, outputDirectory },
-      resourceLimits: { maxOldGenerationSizeMb: workerHeapMb() },
+      resourceLimits: {
+        maxOldGenerationSizeMb: workerHeapMb(),
+        maxYoungGenerationSizeMb: WORKER_YOUNG_GENERATION_MB,
+      },
       // Source files (dev and tests) need tsx to be understood by the worker.
       execArgv: extension === ".ts" ? [...process.execArgv, "--import", "tsx"] : process.execArgv,
     });
