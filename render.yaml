@@ -2,7 +2,7 @@
 # Create it from the Render dashboard: New > Blueprint > pick this repo.
 services:
   - type: web
-    name: pdf-converter
+    name: pdf-toolbox
     runtime: docker
     # "free" sleeps after a quiet period and takes about a minute to wake up.
     # Change to "starter" for an always-on service.

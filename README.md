@@ -62,7 +62,7 @@ The repo is ready to run as one service: the same server serves the website and 
 
 The free plan sleeps after a quiet period and takes about a minute to wake up. Change `plan` in `render.yaml` to `starter` for an always-on service.
 
-**Anywhere that runs Docker:** `docker build -t pdf-converter .` then `docker run -p 10000:10000 -e GEMINI_API_KEY=... pdf-converter`. Optional: `--build-arg VITE_CONTACT_EMAIL=you@example.com` adds a contact line to the privacy page.
+**Anywhere that runs Docker:** `docker build -t pdf-toolbox .` then `docker run -p 10000:10000 -e GEMINI_API_KEY=... pdf-toolbox`. Optional: `--build-arg VITE_CONTACT_EMAIL=you@example.com` adds a contact line to the privacy page.
 
 **Without Docker:** build both parts, then start the backend from the `backend` folder:
 
