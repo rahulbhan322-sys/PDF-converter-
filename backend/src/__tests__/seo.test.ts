@@ -40,6 +40,7 @@ describe("search engine pages", () => {
     expect(res.status).toBe(200);
     expect(res.text).toContain("<title>PDF to Word Converter - Free Online | PDF Toolbox</title>");
     expect(res.text).toContain('<link rel="canonical" href="http://example.com/pdf-to-word" />');
+    expect(res.text).toContain('<meta property="og:image" content="http://example.com/og-image.png" />');
     expect(res.text).toContain('property="og:title" content="PDF to Word Converter');
     // The old tags are replaced, not duplicated.
     expect(res.text).not.toContain("Old title");

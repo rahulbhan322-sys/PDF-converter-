@@ -102,7 +102,8 @@ export function renderPage(html: string, page: SeoPage, base: string): string {
   const cleaned = html
     .replace(/<title>[\s\S]*?<\/title>/i, "")
     .replace(/<meta\s+name="description"[^>]*>/i, "")
-    .replace(/<meta\s+property="og:(title|description|url)"[^>]*>/gi, "");
+    .replace(/<meta\s+property="og:(title|description|url|image)"[^>]*>/gi, "")
+    .replace(/<meta\s+name="twitter:card"[^>]*>/gi, "");
 
   const tags = [
     `<title>${title}</title>`,
@@ -111,6 +112,10 @@ export function renderPage(html: string, page: SeoPage, base: string): string {
     `<meta property="og:title" content="${title}" />`,
     `<meta property="og:description" content="${description}" />`,
     `<meta property="og:url" content="${escapeHtml(url)}" />`,
+    `<meta property="og:image" content="${escapeHtml(base)}/og-image.png" />`,
+    `<meta property="og:image:width" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
   ].join("\n    ");
 
   return cleaned.replace(/<\/head>/i, `    ${tags}\n  </head>`);

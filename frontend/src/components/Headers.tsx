@@ -1,3 +1,5 @@
+import Logo from "./Logo";
+
 type Design = "paper" | "pop";
 export type View = "convert" | "resume" | "privacy";
 
@@ -11,7 +13,10 @@ interface HeaderProps {
 function Header({ design, setDesign, view, setView }: HeaderProps) {
   return (
     <header>
-      <div className="logo">PDF Toolbox</div>
+      <div className="logo">
+        <Logo />
+        <span>PDF Toolbox</span>
+      </div>
 
       <nav className="nav" aria-label="Sections">
         <button
