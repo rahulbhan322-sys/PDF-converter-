@@ -1,4 +1,5 @@
 import { ConversionError } from "../errors.js";
+import { GroqProvider } from "./groqProvider.js";
 
 export type ChatMessage = {
   role: "user" | "assistant";
@@ -193,11 +194,56 @@ export class GeminiProvider implements AiProvider {
   }
 }
 
+/**
+ * Asks the main provider first. If it is overloaded, not answering or rejecting
+ * the key, the backup providers get a turn. Content problems (422) are not
+ * passed on: another provider would see the same text.
+ */
+export class FallbackProvider implements AiProvider {
+  constructor(
+    private readonly main: AiProvider,
+    private readonly backups: AiProvider[]
+  ) {}
+
+  async generate(options: GenerateOptions): Promise<string> {
+    try {
+      return await this.main.generate(options);
+    } catch (mainError) {
+      if (!(mainError instanceof ConversionError) || ![429, 502, 503].includes(mainError.status)) {
+        throw mainError;
+      }
+      for (const backup of this.backups) {
+        try {
+          return await backup.generate(options);
+        } catch (backupError) {
+          if (!(backupError instanceof ConversionError) || backupError.status === 422) throw backupError;
+        }
+      }
+      throw mainError;
+    }
+  }
+}
+
 export function providerFromEnv(): AiProvider {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return new UnconfiguredProvider();
-  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim() ?? DEFAULT_FALLBACK_MODEL;
-  return new GeminiProvider(key, process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL, undefined, {
-    ...(fallbackModel ? { fallbackModel } : {}),
-  });
+  const providers: AiProvider[] = [];
+
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (geminiKey) {
+    const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim() ?? DEFAULT_FALLBACK_MODEL;
+    providers.push(
+      new GeminiProvider(geminiKey, process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL, undefined, {
+        ...(fallbackModel ? { fallbackModel } : {}),
+      })
+    );
+  }
+
+  // Optional backup (or the only provider, if there is no Gemini key).
+  const groqKey = process.env.GROQ_API_KEY?.trim();
+  if (groqKey) {
+    providers.push(new GroqProvider(groqKey, process.env.GROQ_MODEL?.trim() || undefined));
+  }
+
+  const [main, ...backups] = providers;
+  if (!main) return new UnconfiguredProvider();
+  return backups.length > 0 ? new FallbackProvider(main, backups) : main;
 }

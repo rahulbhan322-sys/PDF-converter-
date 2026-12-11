@@ -4,7 +4,9 @@ import request from "supertest";
 import type { Response as SuperResponse } from "supertest";
 import JSZip from "jszip";
 import { createApp } from "../app.js";
-import { GeminiProvider } from "../ai/provider.js";
+import { FallbackProvider, GeminiProvider } from "../ai/provider.js";
+import { GroqProvider } from "../ai/groqProvider.js";
+import { ConversionError } from "../errors.js";
 import type { AiProvider, GenerateOptions } from "../ai/provider.js";
 import { outputDirectory, uploadDirectory } from "../routes/conversionRoutes.js";
 import { resumeLikePdf, textlessPdf } from "./fixtures.js";
@@ -361,6 +363,99 @@ describe("Gemini provider", () => {
     } finally {
       restore();
     }
+  });
+
+  it("talks to Groq in the OpenAI chat format, key in a header", async () => {
+    let seenUrl = "";
+    let seenAuth = "";
+    let seenBody: any;
+    const restore = withFetch((url, init) => {
+      seenUrl = url;
+      seenAuth = (init.headers as Record<string, string>)["authorization"] ?? "";
+      seenBody = JSON.parse(String(init.body));
+      return Response.json({ choices: [{ message: { content: " {\"a\":1} " } }] });
+    });
+    try {
+      const groq = new GroqProvider("GROQ-SECRET", "some-model");
+      const text = await groq.generate({
+        system: "be brief",
+        messages: [{ role: "user", content: "hi" }],
+        json: true,
+        maxOutputTokens: 777,
+      });
+      expect(text).toBe('{"a":1}');
+      expect(seenUrl).toBe("https://api.groq.com/openai/v1/chat/completions");
+      expect(seenUrl).not.toContain("GROQ-SECRET");
+      expect(seenAuth).toBe("Bearer GROQ-SECRET");
+      expect(seenBody.model).toBe("some-model");
+      expect(seenBody.messages[0]).toEqual({ role: "system", content: "be brief" });
+      expect(seenBody.messages[1]).toEqual({ role: "user", content: "hi" });
+      expect(seenBody.max_completion_tokens).toBe(777);
+      expect(seenBody.response_format).toEqual({ type: "json_object" });
+    } finally {
+      restore();
+    }
+  });
+
+  it("maps Groq errors to friendly messages without leaking the key", async () => {
+    const cases: Array<[number, number, RegExp]> = [
+      [429, 429, /busy/i],
+      [503, 503, /very busy/i],
+      [401, 502, /API key/i],
+      [404, 502, /GROQ_MODEL/],
+      [500, 502, /problem/i],
+    ];
+    for (const [providerStatus, expected, message] of cases) {
+      const restore = withFetch(() =>
+        Response.json({ error: { message: "key GROQ-SECRET is bad" } }, { status: providerStatus })
+      );
+      try {
+        const groq = new GroqProvider("GROQ-SECRET");
+        const promise = groq.generate({ system: "s", messages: [{ role: "user", content: "hi" }] });
+        await expect(promise).rejects.toMatchObject({ status: expected, message: expect.stringMatching(message) });
+        await expect(promise).rejects.not.toMatchObject({ message: expect.stringContaining("GROQ-SECRET") });
+      } finally {
+        restore();
+      }
+    }
+  });
+
+  it("uses the backup provider only when the main one is overloaded or failing", async () => {
+    const stub = (result: string | ConversionError, log: string[], name: string): AiProvider => ({
+      async generate() {
+        log.push(name);
+        if (typeof result === "string") return result;
+        throw result;
+      },
+    });
+    const ask = (p: AiProvider) => p.generate({ system: "s", messages: [{ role: "user", content: "hi" }] });
+
+    // Main works: the backup is never asked.
+    let log: string[] = [];
+    expect(await ask(new FallbackProvider(stub("main", log, "main"), [stub("backup", log, "backup")]))).toBe("main");
+    expect(log).toEqual(["main"]);
+
+    // Main overloaded: the backup answers.
+    for (const status of [429, 502, 503]) {
+      log = [];
+      const main = stub(new ConversionError("busy", status), log, "main");
+      expect(await ask(new FallbackProvider(main, [stub("backup", log, "backup")]))).toBe("backup");
+      expect(log).toEqual(["main", "backup"]);
+    }
+
+    // Content the AI refuses (422) is not sent to a second company.
+    log = [];
+    const refused = stub(new ConversionError("cannot process", 422), log, "main");
+    await expect(ask(new FallbackProvider(refused, [stub("backup", log, "backup")]))).rejects.toMatchObject({ status: 422 });
+    expect(log).toEqual(["main"]);
+
+    // Both fail: the main provider's message is what the user sees.
+    log = [];
+    const both = new FallbackProvider(stub(new ConversionError("main busy", 503), log, "main"), [
+      stub(new ConversionError("backup down", 502), log, "backup"),
+    ]);
+    await expect(ask(both)).rejects.toMatchObject({ status: 503, message: "main busy" });
+    expect(log).toEqual(["main", "backup"]);
   });
 
   it("maps provider errors to friendly messages without leaking details", async () => {

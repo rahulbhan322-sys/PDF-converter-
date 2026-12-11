@@ -189,7 +189,7 @@ function ResumeReview() {
             {error ||
               (reviewing
                 ? "This takes about 15 seconds."
-                : "Your resume is sent to Google's Gemini AI for analysis. This site does not store it.")}
+                : "Your resume is sent to an AI service (Google Gemini, or Groq as a backup) for analysis. This site does not store it.")}
           </span>
         </div>
       </section>

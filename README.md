@@ -43,6 +43,7 @@ Copy `backend/.env.example` and `frontend/.env.example` if you want to change th
 - `PORT` (backend): port for the API. Default `5000`.
 - `CORS_ORIGIN` (backend): comma-separated list of sites allowed to call the API. Unset allows any origin, so set it when hosting.
 - `RATE_LIMIT_MAX` (backend): requests per IP every 15 minutes. Default `60`.
+- `GROQ_API_KEY`, `GROQ_MODEL` (backend, optional): a backup AI used only when Gemini is busy or failing. Resumes may then go to Groq, which the privacy page says.
 - `GEMINI_API_KEY`, `GEMINI_MODEL` (backend): for the resume tools. Model defaults to `gemini-3.5-flash`, with `gemini-3.5-flash-lite` as a fallback (`GEMINI_FALLBACK_MODEL`, empty to turn it off) used when the main model is busy, silent or retired. Google retires old versions, so if reviews fail with "model not available", set `GEMINI_MODEL` to a current one.
 - `AI_RATE_LIMIT_MAX` (backend): AI requests per IP per hour. Default `20`.
 - `TRUST_PROXY` (backend): set to `1` when hosted behind a proxy so rate limits count each visitor, not the proxy.
