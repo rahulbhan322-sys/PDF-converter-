@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import Header from "./components/Headers";
 import type { View } from "./components/Headers";
+import { Festive } from "./components/Festive";
 import { ResumeReview } from "./components/ResumeReview";
 import { Privacy } from "./components/Privacy";
 import { API_URL } from "./api";
@@ -262,6 +263,7 @@ function App() {
   return (
     <div className="app" data-d={design}>
       <div className="wrap">
+        <Festive />
         <Header
           design={design}
           setDesign={setDesign}

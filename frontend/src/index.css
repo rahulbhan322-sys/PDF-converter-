@@ -1060,3 +1060,64 @@ button:focus-visible,
   line-height: 1.6;
   color: var(--muted);
 }
+
+/* Festive season banner and snow (shown by Festive.tsx, 20 Dec to 2 Jan) */
+.festive-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 14px;
+  margin-bottom: 14px;
+  border: 1px solid var(--accsolid);
+  border-radius: 10px;
+  background: var(--surf);
+  color: var(--ink);
+  font-size: 0.92rem;
+  text-align: center;
+}
+.festive-bar p {
+  margin: 0;
+}
+.festive-bar button {
+  margin-left: 4px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.snow {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  pointer-events: none;
+}
+.snow span {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(120, 150, 190, 0.45), 0 0 6px rgba(255, 255, 255, 0.9);
+  opacity: 0.85;
+  animation: snowfall linear infinite;
+}
+@keyframes snowfall {
+  from {
+    transform: translate3d(0, -5vh, 0);
+  }
+  50% {
+    transform: translate3d(18px, 55vh, 0);
+  }
+  to {
+    transform: translate3d(-8px, 108vh, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snow {
+    display: none;
+  }
+}
