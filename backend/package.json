@@ -16,6 +16,7 @@
   "type": "module",
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
+    "@tesseract.js-data/eng": "^1.0.0",
     "cors": "^2.8.6",
     "docx": "^9.11.0",
     "express": "^5.2.1",
@@ -26,6 +27,7 @@
     "pdf2json": "^4.1.0",
     "pdfjs-dist": "^6.4.299",
     "pptxgenjs": "^4.0.1",
+    "tesseract.js": "^7.0.0",
     "uuid": "^14.0.2"
   },
   "devDependencies": {

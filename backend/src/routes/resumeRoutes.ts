@@ -2,13 +2,16 @@ import express from "express";
 import type { Response } from "express";
 import multer from "multer";
 import fs from "fs";
-import { ConversionError, NO_TEXT_MESSAGE } from "../errors.js";
+import { ConversionError, OCR_FAILED_MESSAGE } from "../errors.js";
+import { ocrPdfText } from "../services/ocrService.js";
 import {
   MAX_RESUME_CHARS,
   chatAboutResume,
   improveResume,
   reviewResume,
+  tailorResume,
   validateChatBody,
+  validateJobDescription,
 } from "../ai/resumeAi.js";
 import type { AiProvider } from "../ai/provider.js";
 import { extractPdfText } from "../services/conversionService.js";
@@ -49,13 +52,20 @@ export function createResumeRoutes(ai: AiProvider) {
       if (!file) throw new ConversionError("Please upload your resume as a PDF.", 400);
       await ensureUsablePdf(file.path);
 
-      const text = (await extractPdfText(file.path)).trim();
-      if (text.length < 50) throw new ConversionError(NO_TEXT_MESSAGE, 422);
+      let text = (await extractPdfText(file.path)).trim();
+      let readByOcr = false;
+      if (text.length < 50) {
+        // No selectable text: probably a scan or a photo, so read it with OCR.
+        text = (await ocrPdfText(file.path)).trim();
+        readByOcr = true;
+        if (text.length < 50) throw new ConversionError(OCR_FAILED_MESSAGE, 422);
+      }
 
       const review = await reviewResume(ai, text);
       res.json({
         review,
         resumeText: text.slice(0, MAX_RESUME_CHARS),
+        readByOcr,
       });
     } catch (error) {
       sendError(res, error);
@@ -69,6 +79,19 @@ export function createResumeRoutes(ai: AiProvider) {
       const { resumeText, messages } = validateChatBody(req.body);
       const reply = await chatAboutResume(ai, resumeText, messages);
       res.json({ reply });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  // Compares the resume with a pasted job description.
+  router.post("/tailor", async (req, res) => {
+    try {
+      const resumeText = requireResumeText(req.body);
+      const jobDescription = validateJobDescription(
+        (req.body as { jobDescription?: unknown } | undefined)?.jobDescription
+      );
+      res.json({ tailoring: await tailorResume(ai, resumeText, jobDescription) });
     } catch (error) {
       sendError(res, error);
     }

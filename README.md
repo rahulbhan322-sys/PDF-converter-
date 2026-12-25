@@ -104,7 +104,7 @@ Limits: 50 MB per file, 100 pages for JPG and PowerPoint, 60 requests per 15 min
 
 ## Known limits
 
-- PDF to Word needs a PDF with selectable text. Scans return a clear message instead of an empty file.
+- PDF to Word keeps layout only for PDFs with selectable text. Scans (and photos) are read with OCR (Tesseract, `tesseract.js`, English only), up to 5 pages, as plain paragraphs; OCR is slow on a small server.
 - PDF to Word works best on resume- and letter-style documents. Tables, multi-column pages and links are not handled well. The PDF's page breaks are not kept, and everything uses Arial.
 - PDF to PowerPoint slides are images, so the slide content is not editable.
 - Shrink only re-encodes JPEG images. A PDF that is mostly text or uses other image types will barely shrink.

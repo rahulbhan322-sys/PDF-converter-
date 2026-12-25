@@ -16,7 +16,9 @@ function Privacy() {
           PDFs you upload are processed on our server and deleted as soon as
           the download finishes or the request ends. Any file left behind by a
           crash is removed within an hour. We do not keep copies, and we do
-          not read your files.
+          not read your files. Scanned PDFs are read with text recognition
+          (OCR) on our own server, and the pictures of your pages are not sent
+          to anyone.
         </p>
 
         <h2>Resume check (AI)</h2>
@@ -28,7 +30,8 @@ function Privacy() {
           instead, which do not use AI.
         </p>
         <p>
-          AI suggestions can be wrong. Read every change before you send a
+          If you paste a job description to tailor your resume, that text goes
+          to the same AI service and is not stored either. AI suggestions can be wrong. Read every change before you send a
           resume, and fill in any placeholders such as [X%] with your real
           numbers.
         </p>

@@ -19,6 +19,16 @@ type Review = {
   suggestions: Suggestion[];
 };
 
+type Tailoring = {
+  matchScore: number;
+  summary: string;
+  matchedKeywords: string[];
+  missingKeywords: string[];
+  suggestions: Suggestion[];
+  gaps: string[];
+  tips: string[];
+};
+
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
 const STARTERS = [
@@ -41,6 +51,12 @@ function ResumeReview() {
 
   const [review, setReview] = useState<Review | null>(null);
   const [resumeText, setResumeText] = useState("");
+  const [readByOcr, setReadByOcr] = useState(false);
+
+  const [jobText, setJobText] = useState("");
+  const [tailoring, setTailoring] = useState<Tailoring | null>(null);
+  const [tailoringBusy, setTailoringBusy] = useState(false);
+  const [tailorError, setTailorError] = useState("");
 
   const [improving, setImproving] = useState(false);
   const [copied, setCopied] = useState<number | null>(null);
@@ -55,6 +71,9 @@ function ResumeReview() {
     // A new file means the old review no longer applies.
     setReview(null);
     setResumeText("");
+    setReadByOcr(false);
+    setTailoring(null);
+    setTailorError("");
     setMessages([]);
     setError("");
   };
@@ -69,6 +88,9 @@ function ResumeReview() {
     setReviewing(true);
     setError("");
     setReview(null);
+    setReadByOcr(false);
+    setTailoring(null);
+    setTailorError("");
     setMessages([]);
 
     try {
@@ -87,6 +109,7 @@ function ResumeReview() {
       const data = await response.json();
       setReview(data.review);
       setResumeText(data.resumeText);
+      setReadByOcr(Boolean(data.readByOcr));
     } catch (e) {
       setError(friendlyError(e));
     } finally {
@@ -154,6 +177,36 @@ function ResumeReview() {
     }
   };
 
+  const runTailor = async () => {
+    if (jobText.trim().length < 40) {
+      setTailorError("Paste the job description first (the role and its requirements).");
+      return;
+    }
+
+    setTailoringBusy(true);
+    setTailorError("");
+    setTailoring(null);
+
+    try {
+      const response = await fetch(`${API_URL}/api/resume/tailor`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resumeText, jobDescription: jobText }),
+      });
+
+      if (!response.ok) {
+        throw new Error(await readError(response, "Could not compare with this job."));
+      }
+
+      const data = await response.json();
+      setTailoring(data.tailoring);
+    } catch (e) {
+      setTailorError(friendlyError(e));
+    } finally {
+      setTailoringBusy(false);
+    }
+  };
+
   const copy = async (text: string, index: number) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -188,7 +241,7 @@ function ResumeReview() {
           <span className="msg">
             {error ||
               (reviewing
-                ? "This takes about 15 seconds."
+                ? "This takes about 15 seconds. A scanned resume can take up to a minute."
                 : "Your resume is sent to an AI service (Groq, or Google Gemini as a backup) for analysis. This site does not store it.")}
           </span>
         </div>
@@ -196,6 +249,16 @@ function ResumeReview() {
 
       {review && (
         <>
+          {readByOcr && (
+            <section className="card result-card ocr-note">
+              <p>
+                <b>This looks like a scan or a photo.</b> We read it with text
+                recognition (OCR), which can make small mistakes. If a
+                spelling problem below looks wrong, check it against your
+                original before changing anything.
+              </p>
+            </section>
+          )}
           <section className="card result-card">
             <div className="score-row">
               <div className="score" aria-label={`Score ${review.score} out of 100`}>
@@ -275,6 +338,118 @@ function ResumeReview() {
               </ul>
             </section>
           )}
+
+          <section className="card result-card">
+            <h2>Tailor it to a job</h2>
+
+            <p className="fineprint">
+              Paste the job description. You get a match score, the keywords
+              you already show, the ones that are missing, and lines reworded
+              for that job. It never suggests claiming skills you do not have.
+            </p>
+
+            <textarea
+              className="job-box"
+              value={jobText}
+              onChange={(event) => setJobText(event.target.value)}
+              placeholder="Paste the job description here"
+              maxLength={8000}
+              rows={7}
+              aria-label="Job description"
+            />
+
+            <div className="go go-spaced">
+              <button className="cta" onClick={runTailor} disabled={tailoringBusy}>
+                {tailoringBusy ? "Comparing..." : "Compare with this job"}
+              </button>
+
+              <span className="msg">
+                {tailorError || "The job text is sent to the same AI service. It is not stored."}
+              </span>
+            </div>
+
+            {tailoring && (
+              <div className="tailoring">
+                <div className="score-row">
+                  <div className="score" aria-label={`Match ${tailoring.matchScore} out of 100`}>
+                    <b>{tailoring.matchScore}</b>
+                    <span>/ 100</span>
+                  </div>
+
+                  <div>
+                    <h2>Match with this job</h2>
+                    <p>{tailoring.summary}</p>
+                  </div>
+                </div>
+
+                {tailoring.matchedKeywords.length > 0 && (
+                  <>
+                    <h3>Already in your resume</h3>
+                    <ul className="chips">
+                      {tailoring.matchedKeywords.map((k) => (
+                        <li key={k}>{k}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+
+                {tailoring.missingKeywords.length > 0 && (
+                  <>
+                    <h3>Missing from your resume</h3>
+                    <ul className="chips missing">
+                      {tailoring.missingKeywords.map((k) => (
+                        <li key={k}>{k}</li>
+                      ))}
+                    </ul>
+                    <p className="fineprint">
+                      Add one only if you really have that skill.
+                    </p>
+                  </>
+                )}
+
+                {tailoring.suggestions.length > 0 && (
+                  <>
+                    <h3>Lines reworded for this job</h3>
+                    <ul className="suggestions">
+                      {tailoring.suggestions.map((t, i) => (
+                        <li key={i}>
+                          <p className="was">{t.original}</p>
+                          <p className="now">{t.improved}</p>
+                          <p className="why">{t.reason}</p>
+
+                          <button className="mini" onClick={() => copy(t.improved, 1000 + i)}>
+                            {copied === 1000 + i ? "Copied" : "Copy"}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+
+                {tailoring.gaps.length > 0 && (
+                  <>
+                    <h3>Requirements you may not meet yet</h3>
+                    <ul className="plain-list">
+                      {tailoring.gaps.map((g) => (
+                        <li key={g}>{g}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+
+                {tailoring.tips.length > 0 && (
+                  <>
+                    <h3>Tips</h3>
+                    <ul className="plain-list">
+                      {tailoring.tips.map((t) => (
+                        <li key={t}>{t}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            )}
+          </section>
 
           <section className="card result-card">
             <h2>Ask about your resume</h2>

@@ -143,3 +143,46 @@ export async function denseStyledPdf(pages = 20): Promise<Buffer> {
   }
   return Buffer.from(await doc.save());
 }
+
+const SCAN_LINES = [
+  "JANE EXAMPLE",
+  "QA Engineer | jane@example.com | +91 98765 43210",
+  "",
+  "EXPERIENCE",
+  "Acme Corp - QA Engineer (Jan 2023 - Present)",
+  "- Wrote automated tests for the checkout flow in Playwright",
+  "- Reduced regression time by 40% using parallel runs",
+  "- Reported and tracked defects in Jira",
+  "",
+  "EDUCATION",
+  "B.Tech Computer Science, Example University, 2022",
+  "",
+  "SKILLS",
+  "Playwright, Selenium, SQL, JIRA, API testing",
+];
+
+/** A resume that is only a picture of text (no text layer), like a scan or a photo. */
+export async function scannedResumePdf(): Promise<Buffer> {
+  const canvas = createCanvas(1240, 1754);
+  const g = canvas.getContext("2d");
+  g.fillStyle = "#ffffff";
+  g.fillRect(0, 0, 1240, 1754);
+  g.fillStyle = "#222222";
+  SCAN_LINES.forEach((text, i) => {
+    const heading = text !== "" && /^[A-Z ]+$/.test(text);
+    g.font = `${i === 0 ? "bold 52px" : heading ? "bold 34px" : "30px"} Arial`;
+    g.fillText(text, 90, 130 + i * 62);
+  });
+  const doc = await PDFDocument.create();
+  const image = await doc.embedJpg(canvas.toBuffer("image/jpeg", 80));
+  const page = doc.addPage([595, 842]);
+  page.drawImage(image, { x: 0, y: 0, width: 595, height: 842 });
+  return Buffer.from(await doc.save());
+}
+
+/** Several blank pages with no text, to test page limits. */
+export async function blankPagesPdf(pages: number): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < pages; i++) doc.addPage([595, 842]);
+  return Buffer.from(await doc.save());
+}

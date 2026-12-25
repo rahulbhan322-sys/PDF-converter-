@@ -12,10 +12,12 @@ import { jpegOrientation } from "../services/imageToPdfService.js";
 import { officeAvailable } from "../services/wordToPdfService.js";
 import { outputDirectory, uploadDirectory } from "../routes/conversionRoutes.js";
 import {
+  blankPagesPdf,
   denseStyledPdf,
   encryptedPdf,
   imageHeavyPdf,
   resumeLikePdf,
+  scannedResumePdf,
   tablePdf,
   textlessPdf,
 } from "./fixtures.js";
@@ -156,7 +158,27 @@ describe("PDF to Word", () => {
       .post("/api/convert/pdf-to-word")
       .attach("file", await textlessPdf(), "scan.pdf");
     expect(res.status).toBe(422);
-    expect(res.body.message).toMatch(/no selectable text/i);
+    expect(res.body.message).toMatch(/could not read any text/i);
+  });
+
+  it("reads a scanned PDF with OCR and keeps the text and bullets", async () => {
+    const res = await post("/api/convert/pdf-to-word").attach("file", await scannedResumePdf(), "scan.pdf");
+    expect(res.status).toBe(200);
+    const zip = await JSZip.loadAsync(res.body as Buffer);
+    const xml = await zip.file("word/document.xml")!.async("string");
+    const text = xml.replace(/<[^>]+>/g, "");
+    expect(text).toContain("EXPERIENCE");
+    expect(text).toContain("Playwright");
+    expect(text).toContain("jane@example.com");
+    expect(xml).toContain("<w:numPr>"); // lines starting with "-" became real bullets
+  }, 60_000);
+
+  it("refuses a scanned PDF with too many pages", async () => {
+    const res = await request(app)
+      .post("/api/convert/pdf-to-word")
+      .attach("file", await blankPagesPdf(6), "long-scan.pdf");
+    expect(res.status).toBe(413);
+    expect(res.body.message).toMatch(/limited to 5 pages/i);
   });
 });
 

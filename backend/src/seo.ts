@@ -63,7 +63,7 @@ export const SEO_PAGES: SeoPage[] = [
     path: "/resume-check",
     title: "AI Resume Checker - Free Resume Review | PDF Toolbox",
     description:
-      "Upload your resume PDF and get a score, mistakes to fix, stronger wording and an ATS-friendly rewrite. Free, no sign-up.",
+      "Upload your resume PDF (scans work too) and get a score, mistakes to fix, stronger wording and an ATS-friendly rewrite. Tailor it to a job description. Free, no sign-up.",
   },
   {
     path: "/privacy",

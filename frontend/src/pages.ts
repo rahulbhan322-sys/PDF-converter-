@@ -52,7 +52,7 @@ export const PAGES: Page[] = [
     points: [
       "Works best on resumes, letters and reports with selectable text.",
       "Handles PDFs of up to 80 pages and 50 MB.",
-      "Scanned PDFs (pictures of text) have no text to convert, and you are told so.",
+      "Scanned PDFs (pictures of text) are read with text recognition (OCR), up to 5 pages. You get the text as plain paragraphs, not the original layout.",
     ],
     faq: [
       [
@@ -238,7 +238,7 @@ export const PAGES: Page[] = [
     view: "resume",
     title: "AI Resume Checker - Free Resume Review | PDF Toolbox",
     description:
-      "Upload your resume PDF and get a score, mistakes to fix, stronger wording and an ATS-friendly rewrite. Free, no sign-up.",
+      "Upload your resume PDF (scans work too) and get a score, mistakes to fix, stronger wording and an ATS-friendly rewrite. Tailor it to a job description. Free, no sign-up.",
     h1: "Fix your resume before you send it",
     intro:
       "Upload your resume and get a score, the mistakes to fix, stronger wording for weak lines, and a chat to work through the rest.",

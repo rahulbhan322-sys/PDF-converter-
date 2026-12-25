@@ -11,7 +11,8 @@ import {
   TextRun,
 } from "docx";
 
-import { ConversionError, NO_TEXT_MESSAGE } from "../errors.js";
+import { ConversionError, NO_TEXT_MESSAGE, OCR_FAILED_MESSAGE } from "../errors.js";
+import { ocrPdfText, ocrTextToDocx } from "./ocrService.js";
 import { runWordWorker } from "./wordWorkerClient.js";
 
 // pdf2json reports positions in "page units"; one unit is 16 PDF points.
@@ -378,10 +379,28 @@ export function convertPdfToWord(
 ): Promise<string> {
   // The work happens in a worker with its own memory cap, so a PDF that is too
   // heavy only stops that worker instead of crashing the whole server.
-  const run = () => runWordWorker(inputPdfPath, outputDirectory);
+  const run = async () => {
+    try {
+      return await runWordWorker(inputPdfPath, outputDirectory);
+    } catch (error) {
+      // A picture-only PDF has no text to convert: read it with OCR instead.
+      if (error instanceof ConversionError && error.message === NO_TEXT_MESSAGE) {
+        return convertScanToWord(inputPdfPath, outputDirectory);
+      }
+      throw error;
+    }
+  };
   const next = wordQueue.then(run, run);
   wordQueue = next.catch(() => {});
   return next;
+}
+
+/** Scanned PDF to Word: reads the pages with OCR and writes the text as paragraphs. */
+async function convertScanToWord(inputPdfPath: string, outputDirectory: string): Promise<string> {
+  const text = await ocrPdfText(inputPdfPath);
+  if (text.replace(/\s/g, "").length < 20) throw new ConversionError(OCR_FAILED_MESSAGE, 422);
+  const baseName = path.basename(inputPdfPath, path.extname(inputPdfPath));
+  return ocrTextToDocx(text, outputDirectory, baseName);
 }
 
 /** Does the conversion in this thread. Used by the worker, and by tests. */

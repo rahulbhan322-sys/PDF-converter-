@@ -20,6 +20,8 @@ type RenderOptions = {
   /** JPEG quality, 1-100. */
   quality: number;
   includeText?: boolean;
+  /** Refuse PDFs with more pages than this (used by OCR, which is slow). */
+  maxPages?: number;
 };
 
 /** Renders every page of a PDF to a JPEG. Pages are processed one at a time. */
@@ -45,6 +47,13 @@ export async function renderPdfPages(
     if (doc.numPages > MAX_RENDER_PAGES) {
       throw new ConversionError(
         `This PDF has ${doc.numPages} pages. The limit for this tool is ${MAX_RENDER_PAGES}.`,
+        413
+      );
+    }
+
+    if (options.maxPages && doc.numPages > options.maxPages) {
+      throw new ConversionError(
+        `This scanned PDF has ${doc.numPages} pages. Reading scanned pages (OCR) is limited to ${options.maxPages} pages at a time. Split the PDF and try again.`,
         413
       );
     }
