@@ -21,11 +21,9 @@ function Privacy() {
 
         <h2>Resume check (AI)</h2>
         <p>
-          To review your resume, the text of your PDF is sent to Google's
-          Gemini AI. Google processes it under its own terms and privacy
-          policy. If Google's service is busy, the text may be sent to Groq, a
-          backup AI provider, instead; Groq processes it under its own terms and
-          privacy policy. We do not store your resume, the review, or your chat
+          To review your resume, the text of your PDF is sent to an AI service:
+          Groq, or Google's Gemini if Groq is busy. The provider that receives
+          it processes it under its own terms and privacy policy. We do not store your resume, the review, or your chat
           on our side. If you are not comfortable with that, use the converter tools
           instead, which do not use AI.
         </p>

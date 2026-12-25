@@ -4,7 +4,7 @@ import request from "supertest";
 import type { Response as SuperResponse } from "supertest";
 import JSZip from "jszip";
 import { createApp } from "../app.js";
-import { FallbackProvider, GeminiProvider } from "../ai/provider.js";
+import { FallbackProvider, GeminiProvider, providerFromEnv } from "../ai/provider.js";
 import { GroqProvider } from "../ai/groqProvider.js";
 import { ConversionError } from "../errors.js";
 import type { AiProvider, GenerateOptions } from "../ai/provider.js";
@@ -456,6 +456,46 @@ describe("Gemini provider", () => {
     ]);
     await expect(ask(both)).rejects.toMatchObject({ status: 503, message: "main busy" });
     expect(log).toEqual(["main", "backup"]);
+  });
+
+  it("asks Groq first when both keys are set, and Gemini first with AI_PRIMARY=gemini", async () => {
+    const saved = { ...process.env };
+    const hosts: string[] = [];
+    const restore = withFetch((url) => {
+      hosts.push(new URL(url).host);
+      return url.includes("groq.com")
+        ? Response.json({ choices: [{ message: { content: "from groq" } }] })
+        : Response.json({ candidates: [{ content: { parts: [{ text: "from gemini" }] } }] });
+    });
+    const ask = () =>
+      providerFromEnv().generate({ system: "s", messages: [{ role: "user", content: "hi" }] });
+    try {
+      process.env.GEMINI_API_KEY = "g-key";
+      process.env.GROQ_API_KEY = "q-key";
+      delete process.env.AI_PRIMARY;
+      expect(await ask()).toBe("from groq");
+      expect(hosts).toEqual(["api.groq.com"]);
+
+      hosts.length = 0;
+      process.env.AI_PRIMARY = "gemini";
+      expect(await ask()).toBe("from gemini");
+      expect(hosts).toEqual(["generativelanguage.googleapis.com"]);
+
+      // Only one key: that provider is used on its own.
+      hosts.length = 0;
+      delete process.env.AI_PRIMARY;
+      delete process.env.GROQ_API_KEY;
+      expect(await ask()).toBe("from gemini");
+      process.env.GROQ_API_KEY = "q-key";
+      delete process.env.GEMINI_API_KEY;
+      expect(await ask()).toBe("from groq");
+    } finally {
+      restore();
+      for (const key of ["GEMINI_API_KEY", "GROQ_API_KEY", "AI_PRIMARY"]) {
+        if (saved[key] === undefined) delete process.env[key];
+        else process.env[key] = saved[key];
+      }
+    }
   });
 
   it("maps provider errors to friendly messages without leaking details", async () => {

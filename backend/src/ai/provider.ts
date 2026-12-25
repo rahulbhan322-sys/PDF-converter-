@@ -224,26 +224,31 @@ export class FallbackProvider implements AiProvider {
   }
 }
 
+/**
+ * Builds the AI setup from environment variables. With both keys set, Groq
+ * answers first (a few seconds) and Gemini is the backup, because Gemini's free
+ * tier is often slow or busy. Set AI_PRIMARY=gemini to reverse the order.
+ */
 export function providerFromEnv(): AiProvider {
-  const providers: AiProvider[] = [];
+  let gemini: AiProvider | undefined;
+  let groq: AiProvider | undefined;
 
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   if (geminiKey) {
     const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim() ?? DEFAULT_FALLBACK_MODEL;
-    providers.push(
-      new GeminiProvider(geminiKey, process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL, undefined, {
-        ...(fallbackModel ? { fallbackModel } : {}),
-      })
-    );
+    gemini = new GeminiProvider(geminiKey, process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL, undefined, {
+      ...(fallbackModel ? { fallbackModel } : {}),
+    });
   }
 
-  // Optional backup (or the only provider, if there is no Gemini key).
   const groqKey = process.env.GROQ_API_KEY?.trim();
   if (groqKey) {
-    providers.push(new GroqProvider(groqKey, process.env.GROQ_MODEL?.trim() || undefined));
+    groq = new GroqProvider(groqKey, process.env.GROQ_MODEL?.trim() || undefined);
   }
 
-  const [main, ...backups] = providers;
-  if (!main) return new UnconfiguredProvider();
-  return backups.length > 0 ? new FallbackProvider(main, backups) : main;
+  const geminiFirst = process.env.AI_PRIMARY?.trim().toLowerCase() === "gemini";
+  const [main, backup] = geminiFirst ? [gemini, groq] : [groq, gemini];
+
+  if (main && backup) return new FallbackProvider(main, [backup]);
+  return main ?? backup ?? new UnconfiguredProvider();
 }
