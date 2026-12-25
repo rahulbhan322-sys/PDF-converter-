@@ -1,5 +1,6 @@
 import type { ConversionType } from "./components/ConversionTools";
 import type { View } from "./components/Headers";
+import { FAQ } from "./faq";
 
 /**
  * One entry per address on the site. The path, title and description are
@@ -21,7 +22,7 @@ export type Page = {
   faq?: Array<[string, string]>;
 };
 
-export const PAGES: Page[] = [
+const BASE_PAGES: Page[] = [
   {
     path: "/",
     view: "convert",
@@ -54,16 +55,6 @@ export const PAGES: Page[] = [
       "Handles PDFs of up to 80 pages and 50 MB.",
       "Scanned PDFs (pictures of text) are read with text recognition (OCR), up to 5 pages. You get the text as plain paragraphs, not the original layout.",
     ],
-    faq: [
-      [
-        "Will the layout match the PDF exactly?",
-        "Text, headings and bullets are kept, but tables, multi-column pages and links are not rebuilt. It is built for documents like resumes and letters.",
-      ],
-      [
-        "Is my file stored?",
-        "No. The file is processed and deleted as soon as the download finishes. See the privacy page for details.",
-      ],
-    ],
   },
   {
     path: "/pdf-to-powerpoint",
@@ -85,12 +76,6 @@ export const PAGES: Page[] = [
       "Slides keep the original look because each page is an image.",
       "Because slides are images, the content on them is not editable.",
       "Up to 100 pages per file.",
-    ],
-    faq: [
-      [
-        "Can I edit the text on the slides?",
-        "Not directly, since each slide is a picture of the page. The page text is in the slide notes, so you can copy it into your own slides.",
-      ],
     ],
   },
   {
@@ -114,23 +99,17 @@ export const PAGES: Page[] = [
       "Up to 100 pages per file.",
       "Page images are numbered in order inside the zip.",
     ],
-    faq: [
-      [
-        "Why did I get a ZIP file?",
-        "A PDF with more than one page gives one image per page, so they are packed into a zip. A one-page PDF gives a single JPG.",
-      ],
-    ],
   },
   {
     path: "/jpg-to-pdf",
     view: "convert",
     tool: "jpg2pdf",
-    title: "JPG to PDF Converter - Combine Images Free | PDF Toolbox",
+    title: "JPG to PDF Converter - Merge Images into One PDF | PDF Toolbox",
     description:
       "Turn JPG and PNG pictures into one PDF, one page per picture. Phone photos stay upright. Free, no sign-up.",
     h1: "JPG to PDF converter",
     intro:
-      "Combine one or more JPG or PNG pictures into a single PDF. Each picture gets its own A4 page, turned sideways for wide pictures, in the order you add them.",
+      "Merge one or more JPG or PNG pictures into a single PDF. Each picture gets its own A4 page, turned sideways for wide pictures, in the order you add them.",
     label: "JPG to PDF",
     steps: [
       "Drop one or more pictures into the box, in the order you want the pages.",
@@ -141,12 +120,6 @@ export const PAGES: Page[] = [
       "Accepts JPG, JPEG and PNG, up to 20 pictures at a time.",
       "Photos taken on a phone are turned upright automatically.",
       "Each picture is scaled to fit its page with a small margin.",
-    ],
-    faq: [
-      [
-        "Can I put several pictures in one PDF?",
-        "Yes. Add up to 20 pictures and each one becomes a page, in the order you added them.",
-      ],
     ],
   },
   {
@@ -170,12 +143,6 @@ export const PAGES: Page[] = [
       "Conversion uses LibreOffice, so unusual fonts may be swapped for similar ones.",
       "Password-protected documents cannot be converted.",
     ],
-    faq: [
-      [
-        "Will my fonts and layout stay the same?",
-        "Usually, yes. If your document uses a font this server does not have, a similar font is used instead, which can shift line breaks slightly.",
-      ],
-    ],
   },
   {
     path: "/merge-pdf",
@@ -198,12 +165,6 @@ export const PAGES: Page[] = [
       "Remove a file from the list with the x button before merging.",
       "Password-protected PDFs must be unlocked first.",
     ],
-    faq: [
-      [
-        "Can I change the order of the pages?",
-        "Pages follow the order you add the files. Remove a file and add it again to move it.",
-      ],
-    ],
   },
   {
     path: "/compress-pdf",
@@ -225,12 +186,6 @@ export const PAGES: Page[] = [
       "Works best on PDFs with photos or scanned images.",
       "Only JPEG images are shrunk, so text-only PDFs may not get smaller.",
       "If the result would not be smaller, you get the original back and are told so.",
-    ],
-    faq: [
-      [
-        "Will compressing hurt quality?",
-        "Recommended keeps images looking good. Strong makes the smallest file but images look softer.",
-      ],
     ],
   },
   {
@@ -255,6 +210,12 @@ export const PAGES: Page[] = [
     label: "Privacy",
   },
 ];
+
+/** Each page plus its questions and answers from faq.ts. */
+export const PAGES: Page[] = BASE_PAGES.map((p) => {
+  const faq = FAQ[p.path];
+  return faq ? { ...p, faq } : p;
+});
 
 export function pageForPath(pathname: string): Page {
   const clean = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;

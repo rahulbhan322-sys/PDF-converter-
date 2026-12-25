@@ -73,6 +73,26 @@ describe("search engine pages", () => {
     expect((await request(app).get("/api/nothing")).status).toBe(404);
   });
 
+  it("writes the page questions into the HTML as FAQ data", async () => {
+    const res = await request(app).get("/jpg-to-pdf").set("Host", "example.com");
+    const match = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(res.text);
+    expect(match).not.toBeNull();
+    const data = JSON.parse(match![1]!);
+    expect(data["@type"]).toBe("FAQPage");
+    expect(data.mainEntity[0].name).toBe("How do I merge JPG images into one PDF?");
+    expect(data.mainEntity[0].acceptedAnswer.text).toMatch(/one page/i);
+    // Pages with no questions get no FAQ data.
+    const privacy = await request(app).get("/privacy").set("Host", "example.com");
+    expect(privacy.text).not.toContain("FAQPage");
+  });
+
+  it("keeps the frontend and backend copies of the questions identical", () => {
+    const front = path.resolve(__dirname, "../../../frontend/src/faq.ts");
+    if (!fs.existsSync(front)) return;
+    const back = path.resolve(__dirname, "../faq.ts");
+    expect(fs.readFileSync(front, "utf8")).toBe(fs.readFileSync(back, "utf8"));
+  });
+
   it("lists every page in the sitemap", async () => {
     const res = await request(app).get("/sitemap.xml").set("Host", "example.com");
     expect(res.status).toBe(200);

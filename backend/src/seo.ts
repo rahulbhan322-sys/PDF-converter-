@@ -1,5 +1,7 @@
 import type { Request } from "express";
 
+import { FAQ } from "./faq.js";
+
 /**
  * The pages search engines should know about. Each one is a real address the
  * site answers, with its own title and description in the HTML.
@@ -37,7 +39,7 @@ export const SEO_PAGES: SeoPage[] = [
   },
   {
     path: "/jpg-to-pdf",
-    title: "JPG to PDF Converter - Combine Images Free | PDF Toolbox",
+    title: "JPG to PDF Converter - Merge Images into One PDF | PDF Toolbox",
     description:
       "Turn JPG and PNG pictures into one PDF, one page per picture. Phone photos stay upright. Free, no sign-up.",
   },
@@ -93,6 +95,23 @@ const escapeHtml = (value: string) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
+/** FAQ data for search engines, from the same questions the page shows. */
+function faqJsonLd(path: string): string | null {
+  const items = FAQ[path];
+  if (!items) return null;
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map(([question, answer]) => ({
+      "@type": "Question",
+      name: question,
+      acceptedAnswer: { "@type": "Answer", text: answer },
+    })),
+  };
+  const json = JSON.stringify(data).replace(/</g, "\\u003c");
+  return `<script type="application/ld+json">${json}</script>`;
+}
+
 /** Puts a page's own title, description and address into the HTML shell. */
 export function renderPage(html: string, page: SeoPage, base: string): string {
   const url = `${base}${page.path === "/" ? "/" : page.path}`;
@@ -118,7 +137,9 @@ export function renderPage(html: string, page: SeoPage, base: string): string {
     `<meta name="twitter:card" content="summary_large_image" />`,
   ].join("\n    ");
 
-  return cleaned.replace(/<\/head>/i, `    ${tags}\n  </head>`);
+  const faqTag = faqJsonLd(page.path);
+  const all = faqTag ? `${tags}\n    ${faqTag}` : tags;
+  return cleaned.replace(/<\/head>/i, `    ${all}\n  </head>`);
 }
 
 export function robotsTxt(base: string): string {
