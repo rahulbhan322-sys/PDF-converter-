@@ -199,6 +199,12 @@ export class GeminiProvider implements AiProvider {
  * the key, the backup providers get a turn. Content problems (422) are not
  * passed on: another provider would see the same text.
  */
+/** One-line status messages for the hosting log. Never includes keys or resume text. */
+function logAi(message: string): void {
+  if (process.env.VITEST) return; // keep test output clean
+  console.log(`[ai] ${message}`);
+}
+
 export class FallbackProvider implements AiProvider {
   constructor(
     private readonly main: AiProvider,
@@ -212,6 +218,7 @@ export class FallbackProvider implements AiProvider {
       if (!(mainError instanceof ConversionError) || ![429, 502, 503].includes(mainError.status)) {
         throw mainError;
       }
+      logAi(`main AI provider failed (HTTP ${mainError.status}); trying the backup`);
       for (const backup of this.backups) {
         try {
           return await backup.generate(options);
@@ -248,6 +255,8 @@ export function providerFromEnv(): AiProvider {
 
   const geminiFirst = process.env.AI_PRIMARY?.trim().toLowerCase() === "gemini";
   const [main, backup] = geminiFirst ? [gemini, groq] : [groq, gemini];
+  const name = (p: AiProvider | undefined) => (p === gemini ? "gemini" : p === groq ? "groq" : "none");
+  logAi(`providers ready: main=${name(main)}, backup=${name(backup)}`);
 
   if (main && backup) return new FallbackProvider(main, [backup]);
   return main ?? backup ?? new UnconfiguredProvider();
